@@ -88,11 +88,11 @@ function autoAbilities(B, side) {
 // ---- Land ----
 // u: the unit it stands for. range by era. kind: 0 on foot, 1 mounted, 2 guns. beats: the kind it is made to fight.
 const FIELD = [
-  { u: 0, men: [15, 15, 12, 10], hp: 100, dmg: 8, rate: 1.2, range: [7, 34, 46, 50], speed: 7, kind: 0, beats: 1 },
-  { u: 1, men: [8, 8, 3, 3], hp: 112, dmg: 13, rate: 1.3, range: [8, 8, 44, 50], speed: [17, 17, 13, 14], kind: 1, beats: 2, charge: 1 },
-  { u: 2, men: [3, 3, 3, 2], hp: 62, dmg: 10.5, rate: 3.6, range: [70, 84, 96, 104], speed: 4, kind: 2, beats: 0, splash: 9 },
+  { u: 0, men: [15, 15, 12, 10], hp: 100, dmg: [8.5, 8, 8.8, 8.4], rate: 1.2, range: [7, 34, 46, 50], speed: 7, kind: 0, beats: 1 },
+  { u: 1, men: [8, 8, 3, 3], hp: 112, dmg: [10.5, 12, 8.4, 9.6], rate: 1.3, range: [8, 8, 44, 50], speed: [17, 17, 13, 14], kind: 1, beats: 2, charge: 1 },
+  { u: 2, men: [3, 3, 3, 2], hp: 62, dmg: [10, 13.2, 16, 14.8], rate: 3.6, range: [70, 84, 96, 104], speed: 4, kind: 2, beats: 0, splash: 9 },
   { u: 8, men: [12, 12, 10, 9], hp: 78, dmg: 7.5, rate: 1.1, range: [40, 48, 56, 62], speed: 11, kind: 0, beats: 2, loose: 1 },
-  { u: 9, men: [15, 15, 10, 8], hp: 115, dmg: 9.5, rate: 1.2, range: [9, 10, 42, 52], speed: 6.5, kind: 0, beats: 1, brace: 1 },
+  { u: 9, men: [15, 15, 10, 8], hp: 115, dmg: [9.5, 9.5, 12, 10.5], rate: 1.2, range: [9, 10, 42, 52], speed: 6.5, kind: 0, beats: 1, brace: 1 },
   { u: 10, men: [12, 12, 9, 7], hp: 165, dmg: 15, rate: 1.1, range: [7, 9, 28, 34], speed: 7.5, kind: 0, beats: 0, charge: .7, nerve: 1.8 },
   { u: 11, men: [3, 3, 3, 2], hp: 85, dmg: 15, rate: 1.4, range: [60, 60, 66, 72], speed: 4.5, kind: 2, beats: 1 },
   { u: -1, men: [12, 12, 10, 9], hp: 70, dmg: 6, rate: 1.3, range: [28, 30, 38, 42], speed: 6, kind: 0, beats: -1, nerve: .8 },
@@ -141,7 +141,7 @@ function stepField(B, dt, quiet) {
     u.cd = S.rate * (.85 + Math.random() * .3); const near = td < 12;
     const strike = (v, k) => {
       const F = FIELD[v.k], f2 = B.form[v.side][v.k] || 0, w = B.sides[v.side], arc = f2 === 1 ? 0 : Math.abs(turn(Math.atan2(u.x - v.x, v.y - u.y) - v.a)), flank = arc > 2.2 ? (F.brace ? 1.35 : 1.9) : arc > 1.15 ? (F.brace ? 1.1 : 1.4) : 1, charge = near && S.charge && u.ch > .4 ? u.ch * S.charge : 0, brace = charge && (F.brace || f2 === 1) && arc < 2.2;
-      let d = S.dmg * o.dmg * k * u.n * (u.hp / u.max) ** .5 * flank * (F.kind === S.beats ? S.brace ? 1.9 : 1.55 : 1) * (1 + .025 * Math.max(-10, Math.min(10, h - rise(B, v.x, v.y)))) * (u.side === B.def && !u.moved ? 1.1 : 1) * (B.ab[v.side].shield ? .5 : 1) * (form === 1 ? .65 : 1);
+      let d = (S.dmg[o.era] || S.dmg) * o.dmg * k * u.n * (u.hp / u.max) ** .5 * flank * (F.kind === S.beats ? S.brace || S.kind === 1 ? 1.9 : 1.55 : 1) * (1 + .025 * Math.max(-10, Math.min(10, h - rise(B, v.x, v.y)))) * (u.side === B.def && !u.moved ? .97 : 1.03) * (B.ab[v.side].shield ? .5 : 1) * (form === 1 ? .65 : 1);
       if (!near) d *= (within_(B.woods, v) ? .6 : 1) * (f2 === 1 ? 1.4 : f2 === 2 || F.loose ? .65 : 1) * (w.en && v.side === B.def && !v.moved ? 1 - .35 * w.en : 1); else d *= f2 === 2 ? 1.35 : 1;
       if (charge) { u.ch = 0; if (brace) { u.hp -= u.max * .16 * charge; u.mo -= .2; } else { d *= 1 + 1.8 * charge; v.mo -= .2 * charge * flank / (F.nerve || 1); } }
       v.hp -= d; v.hit = 0; if (v.side === B.def) B.woke ??= B.t + 2; v.mo -= d / v.max * 1.15 * (flank > 1 ? 1.6 : 1) * (1 + (o.sap || 0)) / ((F.nerve || 1) * (w.nerve || 1)); v.arc = flank;
