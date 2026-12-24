@@ -109,7 +109,7 @@ console.log('battles', r); if (!process.argv.includes('-t')) for (const k of ['I
 }
 // Whole games between AIs: always finite, always legal, always finished.
 if (GAMES) for (let n = 0; n < 1; n++) {
-  const W = S.newWorld({ seats: [], size: 40 });
+  const W = S.newWorld({ seats: [], size: 60, pace: 1 });
   while (!W.over && W.t < 6 * 3600) {
     run(W, 60);
     for (const c of W.civs) for (const k in c.r) assert(Number.isFinite(c.r[k]) && c.r[k] >= 0, c.n + k);
@@ -118,4 +118,12 @@ if (GAMES) for (let n = 0; n < 1; n++) {
   }
   console.log('game', n, W.over, Math.round(W.t / 60) + ' min', W.civs.map(c => c.dead ? '-' : c.age + ':' + c.s.tiles).join(' ')); assert(W.over);
 }
-console.log('ok');
+// A hosted room that loses messages: the guest still ends up with the host's world.
+(async () => {
+  Object.assign(globalThis, S); const peers = []; let drop = 0;
+  const lobby = { join: async () => { const me = { id: 'p' + peers.length, on: {}, seen: {}, left: [] }; peers.push(me); const view = () => peers.map(p => ({ peer: p.id, presence: p.seen, sameTab: p === me })); return { peers: view, presence: async d => { me.seen = d; }, on: (k, f) => { me.on[k] = f; }, onPeers: f => { me.left.push(f); }, leave: async () => {}, emit: async (k, d) => { const j = JSON.stringify(d); assert(j.length < 4000, 'message too big'); if (k === 'st' && ++drop === 3) return; setTimeout(() => peers.forEach(p => p.on[k]?.({ peer: me.id, data: JSON.parse(j), sameTab: p === me })), 2); } }; } };
+  const W = S.newWorld({ seats: [{ n: 'Ada', f: 1 }], size: 60, pace: 1 }), host = await N.hostRoom(lobby, W), beat = setInterval(() => S.tick(W), 250); let G = null;
+  const guest = await N.joinRoom(lobby, { code: host.code, name: 'Bo' }, { world(w) { G = w; } }); for (let i = 0; i < 200 && !G; i++) await new Promise(r => setTimeout(r, 100));
+  assert(G, 'the world arrived'); assert.equal(await guest.send('origin', [0]), null); for (let i = 0; i < 50 && G.civs[guest.me].or === null; i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(G.civs[guest.me].or, W.civs[guest.me].or); assert.equal(G.civs[guest.me].who, 'Bo'); clearInterval(beat); guest.close(); host.close(); console.log('ok');
+})().catch(e => { console.error(e); process.exit(1); });

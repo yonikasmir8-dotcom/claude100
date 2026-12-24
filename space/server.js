@@ -1,6 +1,6 @@
 // Online server for Type Three. Run: node space/server.js, then open http://localhost:8080
 // No dependencies. It serves the game and runs every room's world; clients only send commands, which sim.js validates.
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), S = require('./sim.js'), N = require('./net.js');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), S = require('./sim.js'), N = require('./net.js');
 const PORT = +process.env.PORT || 8080, MAX_ROOMS = +process.env.MAX_ROOMS || 40, IDLE = 10 * 60e3, AWAY = 45e3;
 const FILES = { 'index.html': 'text/html', 'style.css': 'text/css', 'data.js': 'text/javascript', 'paths.js': 'text/javascript', 'more.js': 'text/javascript', 'tales.js': 'text/javascript', 'fate.js': 'text/javascript', 'sim.js': 'text/javascript', 'battle.js': 'text/javascript', 'net.js': 'text/javascript', 'gfx.js': 'text/javascript', 'ui.js': 'text/javascript', 'three.min.js': 'text/javascript', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const rooms = new Map(), joins = new Map();
@@ -29,7 +29,9 @@ const api = {
 };
 function stream(req, res, q) {
   const r = rooms.get(q.get('room')), s = r?.seats.get(q.get('token'));
-  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(gz && { 'content-encoding': 'gzip' }) });
+  if (gz) { const z = zlib.createGzip({ flush: zlib.constants.Z_SYNC_FLUSH }); z.pipe(res); z.on('error', () => {}); res = z; }
   if (!s) { res.write('event: gone\ndata: {}\n\n'); return res.end(); }
   s.res?.end(); s.res = res; s.sent = new Map(); s.left = 0; req.on('close', () => { if (s.res === res) { s.res = null; s.left = Date.now(); } });
 }
