@@ -1,0 +1,63 @@
+// Online play. One side runs the world (the Node server, or a player hosting a room) and sends only what changed.
+// shortcut: every client receives the whole world, so a modified client could look behind closed borders; filter chunks per player if play becomes competitive.
+const GROUP = 14;
+function chunks(W) {
+  const out = new Map(), { sys, civs, armies, fleets, ...meta } = W;
+  out.set('m', JSON.stringify(meta)); out.set('a', JSON.stringify(armies)); out.set('f', JSON.stringify(fleets));
+  out.set('o', JSON.stringify(sys.map(s => [s.o, s.an ? 1 : 0])));
+  civs.forEach((c, i) => out.set('c' + i, JSON.stringify(c)));
+  sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; out.set('s' + p, JSON.stringify([info, tiles.length, sys.length])); for (let g = 0; g * GROUP < tiles.length; g++) out.set('t' + p + '.' + g, JSON.stringify(tiles.slice(g * GROUP, (g + 1) * GROUP))); });
+  return out;
+}
+// Returns the chunks this receiver has not seen yet, and remembers them as sent.
+function changes(W, sent, all) { const d = []; for (const [k, v] of all || chunks(W)) if (sent.get(k) !== v) { sent.set(k, v); d.push([k, v]); } return d; }
+// The receiving side: collects chunks and offers a world once every piece has arrived.
+class Mirror {
+  constructor() { this.W = { sys: [], civs: [] }; this.got = new Set(); this.ready = false; }
+  put(k, json) {
+    const v = JSON.parse(json), W = this.W, n = +k.slice(1).split('.')[0]; this.got.add(k);
+    if (k === 'm') Object.assign(W, v); else if (k === 'a') W.armies = v; else if (k === 'f') W.fleets = v; else if (k === 'o') this.o = v;
+    else if (k[0] === 'c') W.civs[n] = v; else if (k[0] === 's') { W.sys[n] = Object.assign(W.sys[n] || { tiles: [] }, v[0]); W.sys[n].size = v[1]; this.count = v[2]; }
+    else if (k[0] === 't') { const s = W.sys[n] ||= { tiles: [] }, g = +k.split('.')[1]; v.forEach((t, i) => s.tiles[g * GROUP + i] = t); }
+    if (this.o) this.o.forEach((x, i) => { if (W.sys[i]) { W.sys[i].o = x[0]; W.sys[i].an = !!x[1]; } });
+    if (!this.ready && this.count && ['m', 'a', 'f', 'o'].every(x => this.got.has(x)) && W.civs.filter(Boolean).length === 8 && W.sys.filter(s => s && s.size && s.tiles.filter(Boolean).length === s.size).length === this.count) this.ready = true;
+    return this.ready;
+  }
+}
+
+// ---- Browser transports. Each offers: me, code, send(name, args) → error or null, close(). ----
+const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'The server did not answer'); return d; };
+async function joinServer({ code, name, make }, on) {
+  const s = await post(code ? 'api/join' : 'api/create', { code, name, ...make }), M = new Mirror(), es = new EventSource(`api/stream?room=${s.code}&token=${s.token}`); let lost = false;
+  es.onmessage = e => { if (lost) { lost = false; on.link?.(true); } for (const [k, v] of JSON.parse(e.data)) M.put(k, v); if (M.ready) on.world(M.W); };
+  es.addEventListener('gone', () => { es.close(); on.ended?.('This room has closed.'); });
+  es.onerror = () => { if (es.readyState === 2) on.ended?.('The connection to this room was lost.'); else if (!lost) { lost = true; on.link?.(false); } };
+  return { me: s.me, code: s.code, send: (n, a) => post('api/cmd', { room: s.code, token: s.token, n, a }).then(r => r.error || null, e => e.message), close() { es.close(); navigator.sendBeacon?.('api/leave', JSON.stringify({ room: s.code, token: s.token })); } };
+}
+// Rooms on a hosted page: the host's device runs the world. Messages are small and may drop, so chunks are cut up and refreshed in rotation.
+const PART = 1100, roomCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+async function hostRoom(lobby, W) {
+  const code = roomCode(), room = await lobby.join('t3-' + code.toLowerCase()), seats = new Map(), sent = new Map(), queue = new Map(); let turn = 0, v = 0, budget = 0; const strikes = new Map();
+  room.presence({ host: true });
+  room.on('hello', m => { if (m.sameTab) return; let i = seats.get(m.peer); if (i === undefined) { i = seats.size < 7 ? takeSeat(W, m.data && m.data.name) : -1; if (i >= 0) seats.set(m.peer, i); } room.emit('seat', { to: m.peer, me: i }); sent.clear(); });
+  room.on('cmd', async m => { const i = seats.get(m.peer), d = m.data || {}, n = (strikes.get(m.peer) || 0) + 1; strikes.set(m.peer, n); if (i === undefined || n > 40) return; const error = cmd(W, i, d.n, d.a); if (error) room.emit('no', { to: m.peer, id: d.id, error }); });
+  room.onPeers(c => { for (const p of c.left) if (seats.has(p.peer)) { leaveSeat(W, seats.get(p.peer)); seats.delete(p.peer); } });
+  const pump = setInterval(() => {
+    if (!seats.size) return; budget = Math.min(24, budget + 5); if (++turn % 4 === 0) strikes.clear();
+    if (turn % 3 === 0) for (const [k, j] of changes(W, sent)) queue.set(k, j);
+    if (queue.size < 4) { const all = [...sent.keys()]; if (all.length) { const k = all[turn % all.length]; queue.set(k, sent.get(k)); } }
+    for (const [k, j] of queue) { const n = Math.ceil(j.length / PART); if (n > budget) break; budget -= n; queue.delete(k); v++; for (let i = 0; i < n; i++) room.emit('st', { k, v, i, n, d: j.slice(i * PART, (i + 1) * PART) }).catch(() => {}); }
+  }, 200);
+  return { me: 0, code, host: true, seats, send: async (n, a) => cmd(W, 0, n, a), close() { clearInterval(pump); room.emit('bye', {}); room.leave(); } };
+}
+async function joinRoom(lobby, { code, name }, on) {
+  const room = await lobby.join('t3-' + code.toLowerCase().replace(/[^a-z]/g, '')), M = new Mirror(), parts = new Map(), waits = new Map(); let me = null, id = 0, heard = Date.now();
+  const host = () => room.peers().find(p => p.presence.host), mine = () => room.peers().find(p => p.sameTab)?.peer;
+  room.on('no', m => { const f = waits.get(m.data.id); if (m.data.to === mine() && f) { waits.delete(m.data.id); f(String(m.data.error)); } });
+  room.on('bye', m => { if (m.peer === host()?.peer || !host()) on.ended?.('The host has closed this world.'); });
+  room.on('st', m => { if (m.peer !== host()?.peer) return; heard = Date.now(); const d = m.data; let p = parts.get(d.k); if (!p || p.v !== d.v) parts.set(d.k, p = { v: d.v, l: [], n: 0 }); if (p.l[d.i] === undefined) p.n++; p.l[d.i] = d.d; if (p.n < d.n) return; parts.delete(d.k); try { M.put(d.k, p.l.join('')); } catch { return; } if (M.ready && me !== null) on.world(M.W); });
+  await new Promise((ok, no) => { let tries = 0; const t = setInterval(() => { if (++tries > 14) { clearInterval(t); room.leave(); no(Error('No open world answers to that code.')); } else if (host()) room.emit('hello', { name }).catch(() => {}); }, 900); room.on('seat', m => { if (m.data.to !== mine() || me !== null) return; clearInterval(t); if (m.data.me < 0) { room.leave(); return no(Error('That world is full.')); } me = m.data.me; ok(); }); });
+  const watch = setInterval(() => on.link?.(Date.now() - heard < 8000), 2000);
+  return { me, code, send: (n, a) => new Promise(done => { const k = ++id; waits.set(k, done); setTimeout(() => { if (waits.delete(k)) done(null); }, 1500); room.emit('cmd', { n, a, id: k }).catch(e => { waits.delete(k); done(e.code === 'not_permitted' ? 'Ask the owner of this page for contributor access to play here' : 'Not sent. Try again'); }); }), close() { clearInterval(watch); room.leave(); } };
+}
+if (typeof module !== 'undefined') module.exports = { chunks, changes, Mirror };
