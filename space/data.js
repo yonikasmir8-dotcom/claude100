@@ -89,25 +89,8 @@ const SHIPS = [
   { n: 'Station', v: 60, pack: 1, hp: 210, dmg: 18, rate: 1, range: 34, speed: 0, r: 5, beats: -1 },
 ];
 
-// Five discoveries per age, one per track: [name, fx]. Four of five open the next age.
-const TRACKS = ['Land', 'Craft', 'War', 'Mind', 'Reach'];
+// What a discovery of each age costs. The discoveries themselves are drafted in paths.js; four of an age open the next.
 const TECH_COST = [36, 230, 1300, 4000, 11000, 28000, 62000, 150000, 380000, 620000, 1100000];
-const TECHS = [
-  [['Seed selection', { fo: .15 }], ['Fired clay', { ma: .1 }], ['Flint spears', { gdmg: .1 }], ['Oral history', { sci: .1 }], ['Tamed wolves', { speed: .1 }]],
-  [['Irrigation', { fo: .15, grow: .1 }], ['Bronze casting', { ma: .15 }], ['Chariot corps', { gdmg: .1 }], ['Writing', { sci: .15 }], ['The wheel', { build: 1 }]],
-  [['Crop rotation', { fo: .15 }], ['Ironworking', { ma: .15, gdmg: .05 }], ['Legion drill', { gdef: .15 }], ['Philosophy', { sci: .1, inf: .15 }], ['Paved roads', { speed: .15, claim: -.1 }]],
-  [['Heavy plough', { fo: .2 }], ['Water mills', { fac: .15 }], ['Stone castles', { gdef: .2 }], ['Universities', { sci: .2 }], ['Banking', { cr: .2 }]],
-  [['New world crops', { fo: .15, grow: .15 }], ['Blast furnaces', { ma: .2 }], ['Field artillery', { gdmg: .2 }], ['Printing press', { sci: .2 }], ['Ocean charts', { cr: .1, claim: -.1 }]],
-  [['Fertiliser', { fo: .25 }], ['Steam power', { fac: .25, en: .1 }], ['Rifled barrels', { gdmg: .15 }], ['Public schools', { sci: .2 }], ['Railways', { speed: .3, build: 1 }]],
-  [['Green revolution', { fo: .25, grow: .2 }], ['Electric grid', { en: .25, fac: .1 }], ['Combined arms', { gdmg: .2, gdef: .1 }], ['Antibiotics', { grow: .2, sci: .1 }], ['Broadcasting', { inf: .3 }]],
-  [['Vertical farms', { fo: .2, cost: -.1 }], ['Microchips', { fac: .2, sci: .1 }], ['Smart weapons', { dmg: .1, gdmg: .1 }], ['Global network', { sci: .25 }], ['Reusable rockets', { claim: -.15, build: 1 }]],
-  [['Weather control', { fo: .25 }], ['Fusion power', { en: .4 }], ['Deflector shields', { hp: .2, gdef: .1 }], ['Machine minds', { sci: .3 }], ['Slipstream drive', { speed: .3 }]],
-  [['Living habitats', { fo: .2, grow: .3 }], ['Star lifting', { ma: .35, en: .2 }], ['Antimatter lances', { dmg: .25 }], ['Mind upload', { sci: .3 }], ['Fold gates', { speed: .4, claim: -.15 }]],
-  [['Worlds from dust', { claim: -.3 }], ['Matter printing', { fac: .5 }], ['Causality weapons', { dmg: .3, hp: .2 }], ['Galactic mind', { sci: .4 }], ['Beacon lattice', { inf: .5, cr: .3 }]],
-];
-const TECH = {};
-TECHS.forEach((l, age) => l.forEach(([n, fx], tr) => TECH[age + '-' + tr] = { n, fx, age, tr, cost: Math.round(TECH_COST[age] * (1 + tr % 3 * .15)) }));
-
 // One wonder per age, built in stages. shared: anyone may finish one. gate: needed for the next age.
 const WONDERS = [
   { n: 'The Standing Stones', fx: { inf: .25 }, st: 3 }, { n: 'The Great Pyramid', fx: { build: 1 }, st: 4 }, { n: 'The Grand Library', fx: { sci: .15 }, st: 4 },
@@ -217,9 +200,11 @@ const POLICIES = [
   { n: 'Conscription', o: [['Volunteers', {}, 0], ['Levy', { mp: .4, fo: -.04 }, 20], ['Conscription', { mp: 1, fo: -.08, cr: -.05 }, 40], ['Total mobilisation', { mp: 2, fo: -.15, cr: -.15, sci: -.1 }, 65]] },
   { n: 'Economy', o: [['Civilian economy', { cr: .05 }, 0], ['Arsenal economy', { fac: .15, cr: -.05 }, 30], ['War economy', { fac: .35, cr: -.12, grow: -.1 }, 50], ['Total war', { fac: .6, cr: -.25, sci: -.15, stab: -5 }, 75]] },
   { n: 'Borders', o: [['Open roads', { cr: .1, guard: -.2 }, 0], ['Watched borders', { guard: .3 }, 0], ['Closed realm', { cr: -.1, guard: .8, stab: 5 }, 0]] },
+  { n: 'Bodies', o: [['Untouched', { grow: .05 }, 0], ['Mended', { org: .1, cr: -.03 }, 0], ['Augmented', { gdmg: .12, fac: .1, grow: -.15, stab: -4 }, 0, 3], ['Rebuilt', { gdmg: .25, fac: .25, org: .15, grow: -.4, inf: -.1, stab: -8 }, 0, 8]] }, // the last number: Chrome discoveries needed
   { n: 'Occupied lands', o: [['Self-rule', { inf: -.05 }, 0], ['Military governors', { mp: -.05 }, 0], ['Iron hand', { stab: -6, ws: -4 }, 0]] },
 ];
 // How fast resistance fades, and how much an occupied land yields meanwhile, by occupation policy.
+const BODIES = 3, OCCUPIED = 4; // places of these two in POLICIES
 const OCCUPY = [{ fade: 1.6, y: .35 }, { fade: 1, y: .55 }, { fade: .55, y: .85 }];
 const SEATS = ['Chancellor', 'War minister', 'Spymaster'];
 const MINISTERS = [
@@ -283,4 +268,4 @@ const OWN_FOCUS = [
   [['Salt and rope', { speed: .1, cr: .05 }], ['Raiding season', { gdmg: .1, cr: .1 }], ['Moonlit coves', { spy: .25, speed: .1 }], ['No harbour but home', { speed: .3, dmg: .2 }]],
 ];
 OWN_FOCUS.forEach((l, f) => l.forEach(([n, fx, give], i) => FOCUS[`own${f}${i}`] = { n, fx, give, col: 7, row: i, fac: f, req: i ? [`own${f}${i - 1}`] : [] }));
-if (typeof module !== 'undefined') module.exports = { LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TRACKS, TECHS, TECH, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };
+if (typeof module !== 'undefined') module.exports = { BODIES, OCCUPIED, LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TECH_COST, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };
