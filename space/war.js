@@ -323,6 +323,27 @@ function letters(W, c) {
   if (d.ai) { if (verdict(W, c, d, give, want) >= 0) strike_(W, c, d, give, want); } else if (!d.offers.some(o => o.f === c.i) && d.offers.length < 3) d.offers.push({ f: c.i, k: 'deal', g: give, w: want, till: W.t + 90 });
 }
 
+// ---- Taking the field in person: what stands on a contested territory, and what the fight does to it ----
+const KIND_OF = [0, 1, 2, 8, 9, 10, 11]; // FIELD kinds 0-6 as unit numbers; 7 is the garrison, 8 the legends
+function pitched(W, p, i, me) {
+  const t = W.sys[p].tiles[i], here = W.armies.filter(a => a.p === p && a.at === i), mine_ = here.filter(a => a.o === me || (!hostile(W, a.o, me) && a.f)), foes = here.filter(a => hostile(W, a.o, me)), wall = t.o !== WILD && t.g > .5 && (t.o === me || !hostile(W, t.o, me) ? 0 : 1);
+  if (!mine_.some(a => a.o === me)) return null; const O = foes[0] ? foes[0].o : wall === 1 ? t.o : null; if (O === null) return null;
+  const make = (l, o, walls, foe) => {
+    const s = Array(9).fill(0); let give = 0, mass = 0, v = 0; for (const a of l) { KIND_OF.forEach((k, x) => { s[x] += a.u[k]; v += a.u[k] * UNITS[k].v; }); for (let k = CHAMP0; k < UNITS.length; k++) { s[8] += a.u[k]; v += a.u[k] * 6; } give += strength(W, a, foe, t); mass += armyPower(W, a) / harm(W, a, t); }
+    if (walls && t.g > .5) { const each = Math.max(3, mass && v ? mass / v * 3 : t.g / 6); s[7] = Math.min(12, Math.max(1, t.g / each)); give += t.g; mass += t.g * 1.3; v += s[7] * 3; }
+    const c = o >= 0 ? W.civs[o] : null, m = c && leader(c, 'p', p), A = l[0]; return { o, c: c ? c.c : '#d8b48a', era: era(c ? c.age : Math.min(2, W.civs[me].age)), s, give: give / Math.max(.1, v), mass: mass / Math.max(.1, v), ta: A?.ta, en: walls || A ? Math.max(walls ? .4 : 0, A?.en || 0) : 0, lv: m ? m.lv : 0, who: m ? named(m) : null, nerve: (A ? .7 + .5 * A.or : .9) * (1 + (c ? mod(c, 'org') : 0) + (A ? champ(A, 'org') : 0)), sap: A ? champ(A, 'sap') : 0, speed: A ? 1 + champ(A, 'speed') : 1, l: l.map(a => a.id) };
+  };
+  const at = wall === 1 || (foes[0] && t.o === foes[0].o) ? 1 : 0, S = [make(mine_, me, !at && t.o !== WILD, O), make(foes, O, at === 1 && t.o !== WILD, me)];
+  const n = Math.sqrt(S[0].give * S[1].give), q = Math.sqrt(S[0].mass * S[1].mass); for (const s of S) { s.dmg = Math.max(.35, Math.min(2.8, s.give / n)); s.hp = Math.max(.35, Math.min(2.8, s.mass / q)); }
+  return { sides: S, ground: { t: t.t, e: t.e, def: at, seed: p * 977 + i * 31 + 7, sea: mine_.some(a => a.sea), b: t.b, l: t.l } };
+}
+// won: which side holds the field. left: the share of each kind still standing. fled: the player left early.
+function settleField(W, p, i, me, B, fled) {
+  const t = W.sys[p].tiles[i], res = [0, 0];
+  B.sides.forEach((s, x) => { const left = B.over[x], tot = sum(s.s.slice(0, 7)) || 1, all = sum(s.s.slice(0, 7).map((n, k) => n * left[k])) / tot; for (const id of s.l) { const a = W.armies.find(a => a.id === id); if (!a) continue; const was = sum(a.u), foe = B.sides[1 - x].o; a.u = a.u.map((n, k) => { const f = KIND_OF.indexOf(k); return n * (f >= 0 ? left[f] : k >= CHAMP0 ? left[8] : all); }); const gone = was - sum(a.u), c = W.civs[a.o]; res[x] += gone; a.by = foe; a.xp = Math.min(1, a.xp + .06 + gone / Math.max(1, was) * .15); a.or = B.won === x && !fled ? Math.max(a.or * .7, .45) : .02; c.ww += gone * .25; c.dead_ = (c.dead_ || 0) + gone; if (foe >= 0 && c.i !== foe) W.score[foe][c.i] += gone * .5; const m = leader(c, 'p', p); if (m) drillUp(W, c, m, B.won === x ? .9 : .4); if (B.won === x) won(W, a, B.sides[1 - x].l.map(id => W.armies.find(b => b.id === id)).filter(Boolean), t); } if (s.s[7]) t.g *= left[7]; });
+  if (B.won === 0 && !fled && B.ground.def === 1) t.g = Math.min(t.g, .01); W.civs[me].cp = Math.min(10, (W.civs[me].cp || 0) + (B.won === 0 && !fled ? 2 : 0)); return res;
+}
+
 const WARS = {
   equip(W, c, g, s, o) { whole(g, 3); whole(s, 3); whole(o, GEAR[s].o.length); if (c.gr[g][s] === o) fail('Already issued'); if (c.age < (GEAR[s].o[o].age || 0)) fail('Not available yet'); const n = sum(W.armies.filter(a => a.o === c.i).map(a => kinds(a.u)[g])); if (!pay(c, scale({ ma: 6 + n * 1.2 }, COST(c.age)))) fail('Not enough materials'); c.gr[g][s] = o; },
   tactic(W, c, id, k) { const a = mine(W.armies, c, id); if (k === null) { delete a.s; return; } whole(k, TACTICS.length); const no = cannot(W, a, k, W.sys[a.p].tiles[a.at]); if (no && a.f) fail(no); a.s = k; if (a.f && !(a.lk > W.t)) { a.ta = k; a.lk = W.t + 3; } },
@@ -345,4 +366,4 @@ function enlistWorld(W) {
   for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
   for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c); return W;
 }
-if (typeof module !== 'undefined') module.exports = { GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
+if (typeof module !== 'undefined') module.exports = { pitched, settleField, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
