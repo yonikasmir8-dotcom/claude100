@@ -144,8 +144,8 @@ function cast(W, c, k, p, i) {
     if (D.puppet) for (const a of foes()) { const u = a.u.map(n => n / 3); a.u = a.u.map(n => n * 2 / 3); muster(W, c, u, p, i); }
     if (D.steal && t.o >= 0) { const v = W.civs[t.o], n = v.r.cr * D.steal; v.r.cr -= n; c.r.cr += n; } if (D.stall && t.o >= 0) W.civs[t.o].stall = Math.max(W.civs[t.o].stall, D.stall); if (D.foestab && t.o >= 0) W.civs[t.o].sb = Math.max(0, W.civs[t.o].sb - D.foestab);
     if (P.tg === 'foe' && t.o >= 0) { W.op[t.o][c.i] -= 6; msg(W, W.civs[t.o], `${c.n} used ${P.n} on ${s.n}.`, 'bad', { p, i }); }
-    if (D.flip) { flip(W, p, i, c.i, false); t.rs = .5; } boom(W, 'cast', { p, i, o: c.i, k });
-  } else boom(W, 'cast', { p: c.home, i: c.cap, o: c.i, k });
+    if (D.flip) { flip(W, p, i, c.i, false); t.rs = .5; } boom(W, 'cast', { p, i, o: c.i, w: k });
+  } else boom(W, 'cast', { p: c.home, i: c.cap, o: c.i, w: k });
   if (D.tmp) { c.tmp.push({ fx: D.tmp[0], till: W.t + D.tmp[1], ...(D.sleep && { sleep: 1 }) }); recalc(W, c); }
   c.sb = clamp(c.sb + (D.stab || 0), 0, 100); c.ws = clamp(c.ws + (D.ws || 0), 0, 100); if (D.pop) c.pop *= 1 + D.pop; if (D.mpget) c.mp += limit(c) * D.mpget; if (D.give) give(c, D.give, A); if (D.know && c.res) c.pr[c.res] = (c.pr[c.res] || 0) + techCost(W, c, c.res) * D.know;
   if (D.or || D.healall) for (const a of W.armies) if (a.o === c.i) { if (D.or) a.or = 1; if (D.healall) a.u = a.u.map(n => n * D.healall); }

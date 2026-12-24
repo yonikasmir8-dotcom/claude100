@@ -25,7 +25,7 @@ function createBattle(sides) {
   return B;
 }
 function spawn(B, side, k, x, y, drone) {
-  const S = SHIPS[k], o = B.sides[side], hp = S.hp * o.hp;
+  const S = SHIPS[k], o = B.sides[side], hp = S.hp * o.hp * (o.fit?.[k]?.hp || 1);
   B.units.push({ id: B.id++, side, k, x, y, h: (Math.random() - .5) * (k ? 6 : 16), a: side ? Math.PI : 0, hp, max: hp, cd: Math.random() * S.rate, spin: Math.random() < .5 ? -1 : 1, tg: null, look: Math.random() * .4, drone, bay: 4 + Math.random() * 4 });
 }
 function ability(B, side, name) {
@@ -38,7 +38,7 @@ function stepBattle(B, dt, quiet) {
   for (const p of B.ab) for (const k in p) p[k] = Math.max(0, p[k] - dt);
   const U = B.units;
   for (const u of U) {
-    const S = SHIPS[u.k], me = B.sides[u.side]; let order = B.orders[u.side][u.k];
+    const me = B.sides[u.side], m_ = me.fit?.[u.k], S = m_ ? { ...SHIPS[u.k], dmg: SHIPS[u.k].dmg * m_.dmg, range: SHIPS[u.k].range * m_.range, speed: SHIPS[u.k].speed * m_.speed } : SHIPS[u.k]; let order = B.orders[u.side][u.k];
     if (u.hp <= 0) continue;
     if (order && order.tg && order.tg.hp <= 0) order = B.orders[u.side][u.k] = null;
     if ((u.look -= dt) <= 0 || !u.tg || u.tg.hp <= 0) {

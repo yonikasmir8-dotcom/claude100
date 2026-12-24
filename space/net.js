@@ -37,7 +37,7 @@ const PART = 1100, roomCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKL
 async function hostRoom(lobby, W) {
   const code = roomCode(), room = await lobby.join('t3-' + code.toLowerCase()), seats = new Map(), sent = new Map(), queue = new Map(); let turn = 0, v = 0, budget = 0; const strikes = new Map();
   room.presence({ host: true });
-  room.on('hello', m => { if (m.sameTab) return; let i = seats.get(m.peer); if (i === undefined) { i = seats.size < 7 ? takeSeat(W, m.data && m.data.name) : -1; if (i >= 0) seats.set(m.peer, i); } room.emit('seat', { to: m.peer, me: i }); sent.clear(); });
+  room.on('hello', m => { if (m.sameTab) return; let i = seats.get(m.peer); if (i === undefined) { i = seats.size < 15 ? takeSeat(W, m.data && m.data.name) : -1; if (i >= 0) seats.set(m.peer, i); } room.emit('seat', { to: m.peer, me: i }); sent.clear(); });
   room.on('cmd', async m => { const i = seats.get(m.peer), d = m.data || {}, n = (strikes.get(m.peer) || 0) + 1; strikes.set(m.peer, n); if (i === undefined || n > 40) return; const error = cmd(W, i, d.n, d.a); if (error) room.emit('no', { to: m.peer, id: d.id, error }); });
   room.onPeers(c => { for (const p of c.left) if (seats.has(p.peer)) { leaveSeat(W, seats.get(p.peer)); seats.delete(p.peer); } });
   const pump = setInterval(() => {

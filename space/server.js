@@ -2,7 +2,7 @@
 // No dependencies. It serves the game and runs every room's world; clients only send commands, which sim.js validates.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), S = require('./sim.js'), N = require('./net.js');
 const PORT = +process.env.PORT || 8080, MAX_ROOMS = +process.env.MAX_ROOMS || 40, IDLE = 10 * 60e3, AWAY = 45e3;
-const FILES = { 'index.html': 'text/html', 'style.css': 'text/css', 'data.js': 'text/javascript', 'sim.js': 'text/javascript', 'battle.js': 'text/javascript', 'net.js': 'text/javascript', 'gfx.js': 'text/javascript', 'ui.js': 'text/javascript', 'three.min.js': 'text/javascript', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
+const FILES = { 'index.html': 'text/html', 'style.css': 'text/css', 'data.js': 'text/javascript', 'paths.js': 'text/javascript', 'more.js': 'text/javascript', 'tales.js': 'text/javascript', 'fate.js': 'text/javascript', 'sim.js': 'text/javascript', 'battle.js': 'text/javascript', 'net.js': 'text/javascript', 'gfx.js': 'text/javascript', 'ui.js': 'text/javascript', 'three.min.js': 'text/javascript', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const rooms = new Map(), joins = new Map();
 const reply = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const oops = (code, text) => Object.assign(Error(text), { code });
@@ -15,7 +15,7 @@ setInterval(() => joins.clear(), 60e3).unref();
 const api = {
   async create(req, b) {
     limit(req); if (rooms.size >= MAX_ROOMS) throw oops(503, 'The server is full. Try again later');
-    const f = Number.isInteger(b.f) && b.f >= 0 && b.f < 8 ? b.f : 0, size = [24, 40, 80].includes(b.size) ? b.size : 40, diff = [.7, 1, 1.35].includes(b.diff) ? b.diff : 1, speed = [1, 2, 4].includes(b.speed) ? b.speed : 1, pace = [.5, 1.5, 4].includes(b.pace) ? b.pace : 1.5;
+    const f = Number.isInteger(b.f) && b.f >= 0 && b.f < FACTIONS.length ? b.f : 0, size = [150, 400, 1000].includes(b.size) ? b.size : 400, diff = [.7, 1, 1.35].includes(b.diff) ? b.diff : 1, speed = [1, 2, 4].includes(b.speed) ? b.speed : 1, pace = [1, 3, 8, 20].includes(b.pace) ? b.pace : 3;
     const W = S.newWorld({ seats: [{ n: '', f }], size, diff, pace }); W.civs[0].ai = true; const me = S.takeSeat(W, b.name);
     let code; do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[crypto.randomInt(24)]).join(''); while (rooms.has(code));
     const r = { W, speed, seats: new Map(), seen: Date.now() }; rooms.set(code, r); return { code, me, token: seatIn(r, me) };
