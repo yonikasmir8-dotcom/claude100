@@ -31,7 +31,7 @@ function deal(W, c, age) {
 }
 function redeal(W, c) { c.deck.forEach((h, age) => { c.deck[age] = h.filter(([t]) => c.tech.includes(t) || !shutOut(c, TECH[t].p)); deal(W, c, age); }); if (c.res && !c.deck.some(h => h.some(x => x[0] === c.res))) c.res = null; }
 const cardOf = (c, t) => { const h = c.deck[TECH[t].age]; return h && h.find(x => x[0] === t); };
-const techCost = (W, c, t) => TECH[t].cost * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1);
+const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1);
 function learn(W, c, t) {
   if (c.tech.includes(t)) return; const card = cardOf(c, t); c.tech.push(t); delete c.pr[t]; if (c.res === t) c.res = null;
   if (card && card[1] && !perk(c, card[1])) { c.pk.push(card[1]); msg(W, c, `Rare discovery: ${PERKS[card[1]][0]}. ${PERKS[card[1]][1]}`, 'good'); }
@@ -61,8 +61,8 @@ const wonderName = (c, k) => k >= 8 && k <= 10 && c.main >= 0 ? PATHS[c.main].gr
 // ---- Gods watch what a people does ----
 function deed(W, c, what, n = 1) {
   if (c.dead) return; const g = omen(W, 'gods');
-  W.gods.forEach((x, i) => { const G = GODS[x], d = (G.likes === what ? 3 : G.hates === what ? -2.5 : 0) * n * g * (c.pat === i ? 1.6 : 1); if (d) favour(W, c, i, d); });
-  const e = { war: [0, 6], conquer: [0, 1.2], peace: [0, -2], trade: [1, -.6], fort: [1, 1], shop: [2, 2], bloom: [2, -.4], temple: [3, 2.5], discover: [3, -.8], raze: [0, .5], strike: [0, 5], train: [0, .3], cast: [3, .6], grow: [2, .4] }[what]; if (e) shift(W, c, e[0], e[1] * n);
+  W.gods.forEach((x, i) => { const G = GODS[x], d = (G.likes === what ? .9 : G.hates === what ? -.9 : 0) * n * g * (c.pat === i ? 1.6 : 1); if (d) favour(W, c, i, d); });
+  const e = { war: [0, 6], conquer: [0, 1.2], peace: [0, -.35], trade: [1, -.6], fort: [1, 1], shop: [2, 2], bloom: [2, -.4], temple: [3, 2.5], discover: [3, -.8], raze: [0, .5], strike: [0, 5], train: [0, .3], cast: [3, .6], grow: [2, .4] }[what]; if (e) shift(W, c, e[0], e[1] * n);
 }
 function favour(W, c, i, d) {
   const G = GODS[W.gods[i]], was = c.fav[i], v = c.fav[i] = clamp(was + d, -100, 100), foe = W.gods.indexOf(G.foe); if (d > 0 && foe >= 0) c.fav[foe] = clamp(c.fav[foe] - d * .5, -100, 100);
@@ -162,7 +162,7 @@ const liking = (W, c, o) => (NATURE[c.f].path === o[3] ? 3 : 0) + c.cnt[o[3]] * 
 function decideCross(W, c) { const o = CROSS[c.xr.i].o, k = o.map((x, i) => i).filter(i => !shutOut(c, o[i][3])).sort((a, b) => liking(W, c, o[b]) - liking(W, c, o[a]))[0]; takeCross(W, c, k); }
 function takeCross(W, c, k) {
   const q = CROSS[c.xr.i], o = q.o[k]; if (!o || shutOut(c, o[3])) fail('That way is closed'); c.crd.push([c.xr.i, k]); c.leg.push([o[0], o[2]]); c.xr = null; c.xrAt = W.t + (200 + rnd(120)) * Math.min(4, W.pace);
-  c.gain[o[3]] = (c.gain[o[3]] || 0) + 2; for (const p of o[4]) if (!shutOut(c, p) && c.shut.length < PATHS.length - 5) c.shut.push(p); for (const b of o[6] || []) if (!c.br.includes(b) && !c.bar.includes(b)) c.bar.push(b);
+  c.gain[o[3]] = (c.gain[o[3]] || 0) + 2; for (const p of o[4]) if (!shutOut(c, p) && c.shut.length < PATHS.length / 2) c.shut.push(p); for (const b of o[6] || []) if (!c.br.includes(b) && !c.bar.includes(b)) c.bar.push(b);
   shift(W, c, ...o[5]); recalc(W, c); redeal(W, c); W.tale.push([Math.round(W.t), `${c.n}: “${q.n}”. They chose: ${o[0].toLowerCase()}.`]);
 }
 const PLAIN = Object.keys(BRANCH).filter(b => b !== 'own' && !b.startsWith('vow'));
@@ -202,7 +202,7 @@ function advance(W, c, q, k) {
 }
 
 // ---- Minor nations ----
-const courtCost = c => ip(c, perk(c, 'golden') ? 6 : 12), courtNeed = m => 2 + Math.ceil(m.sz / 3);
+const courtCost = c => ip(c, perk(c, 'golden') ? 6 : 12), courtNeed = m => 3 + Math.ceil(m.sz / 2);
 function court(W, c, x) {
   const m = W.mn[whole(x, W.mn.length)]; if (m.gone) fail('They are no more'); if (c.who && !seenTile(c, m.p, m.at)) fail('You have not met them'); if (!W.sys[m.p].tiles.some(t => t.o === c.i)) fail('You hold no land on their world'); if ((c.crt || 0) > W.t) fail('Your envoys are still travelling'); if (!pay(c, { inf: courtCost(c) })) fail('Not enough influence');
   c.crt = W.t + 10; m.by[c.i] = (m.by[c.i] || 0) + 1 + (c.s.b.embassy ? .5 : 0); shift(W, c, 0, -1); if (m.by[c.i] < courtNeed(m)) return;
@@ -225,7 +225,7 @@ function crisis(W) {
 function endings(W) {
   if (W.over || W.t < 900) return; const live = W.civs.filter(c => !c.dead);
   for (const c of live) {
-    if (c.age >= 9 && c.fav.filter(v => v >= 90).length >= 4) { W.over = { c: c.i, k: 'heaven' }; return; }
+    if (c.age >= 9 && c.fav.filter(v => v >= 90).length >= 5) { W.over = { c: c.i, k: 'heaven' }; return; }
     if (c.age >= 9 && c.lord === null && live.length > 1 && live.every(d => d === c || d.lord === c.i || W.st[c.i][d.i] === 3)) { if ((c.acc = (c.acc || 0) + 10) >= 180) { W.over = { c: c.i, k: 'accord' }; return; } } else c.acc = 0;
   }
 }
@@ -234,7 +234,7 @@ function endings(W) {
 function fate(W, c) {
   crossroads(W, c); if (c.xr && W.t > c.xr.till) { decideCross(W, c); msg(W, c, 'You waited, so your council chose for you.', 'info'); }
   questing(W, c); if (c.oo && c.ai) chooseOrigin(W, c, rnd(3)); if (c.age === 0 && !c.br.length && !c.bp) offerBranch(W, c);
-  if (W.n % 40 === 0) { if (!atWar(W, c)) deed(W, c, 'peace', .4); if (c.s.ley) deed(W, c, 'ley', Math.min(1.5, c.s.ley * .2)); c.fav.forEach((v, i) => { if (v <= -40 && Math.random() < .12) { const l = []; W.sys[c.home].tiles.forEach((t, j) => { if (t.o === c.i) l.push(j); }); if (l.length) { const j = pick(l), G = GODS[W.gods[i]]; for (const k of around(W.sys[c.home].f, j, 1)) touch(W, c.home, k, G.ire); msg(W, c, `${G.n} has not forgiven you.`, 'bad', { p: c.home, i: j }); c.fav[i] += 4; } } }); }
+  if (W.n % 40 === 0) { c.fav.forEach((v, i) => { if (i !== c.pat || v < 0) c.fav[i] = v * .985; }); if (!atWar(W, c)) deed(W, c, 'peace', .4); if (c.s.ley) deed(W, c, 'ley', Math.min(1.5, c.s.ley * .2)); c.fav.forEach((v, i) => { if (v <= -40 && Math.random() < .12) { const l = []; W.sys[c.home].tiles.forEach((t, j) => { if (t.o === c.i) l.push(j); }); if (l.length) { const j = pick(l), G = GODS[W.gods[i]]; for (const k of around(W.sys[c.home].f, j, 1)) touch(W, c.home, k, G.ire); msg(W, c, `${G.n} has not forgiven you.`, 'bad', { p: c.home, i: j }); c.fav[i] += 4; } } }); }
   if (perk(c, 'alchemy') && c.r.ae > 120) { c.r.ae -= .5; give(c, { cr: 1, ma: 1 }, COST(c.age)); } if (perk(c, 'usury')) c.r.cr *= 1.0008; if (perk(c, 'glory')) c.ww = 0;
   if (perk(c, 'terra') && Math.random() < .03) { const l = W.sys[c.home].tiles.filter(t => t.o === c.i && (t.t === 7 || t.t === 3)); if (l.length) pick(l).t = 1; }
 }

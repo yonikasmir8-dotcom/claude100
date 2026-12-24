@@ -1,13 +1,13 @@
 // Online play. One side runs the world (the Node server, or a player hosting a room) and sends only what changed.
 // shortcut: every client receives the whole world, so a modified client could look behind closed borders; filter chunks per player if play becomes competitive.
-const GROUP = 14;
+const GROUP = 40, slim = v => JSON.stringify(v, (k, x) => typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x);
+// One chunk per field of the world and of each people, per army list and per strip of land, so a quiet second costs almost nothing.
 function chunks(W) {
-  const out = new Map(), { sys, civs, armies, fleets, ...meta } = W;
-  out.set('m', JSON.stringify(meta)); out.set('a', JSON.stringify(armies)); out.set('f', JSON.stringify(fleets));
-  out.set('o', JSON.stringify(sys.map(s => [s.o, s.an ? 1 : 0])));
-  civs.forEach((c, i) => out.set('c' + i, JSON.stringify(c)));
-  sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; out.set('s' + p, JSON.stringify([info, tiles.length, sys.length])); for (let g = 0; g * GROUP < tiles.length; g++) out.set('t' + p + '.' + g, JSON.stringify(tiles.slice(g * GROUP, (g + 1) * GROUP))); });
-  return out;
+  const out = new Map(), { sys, civs, armies, fleets, ...meta } = W, put = (k, v) => { if (v !== undefined) out.set(k, slim(v)); };
+  for (const k in meta) put('m' + k, meta[k]); put('a', armies); put('f', fleets); put('o', sys.map(s => [s.o, s.an ? 1 : 0]));
+  civs.forEach((c, i) => { for (const k in c) put(`c${i}.${k}`, c[k]); });
+  sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; put('s' + p, [info, tiles.length]); for (let g = 0; g * GROUP < tiles.length; g++) put(`t${p}.${g}`, tiles.slice(g * GROUP, (g + 1) * GROUP)); });
+  put('z', out.size); return out;
 }
 // Returns the chunks this receiver has not seen yet, and remembers them as sent.
 function changes(W, sent, all) { const d = []; for (const [k, v] of all || chunks(W)) if (sent.get(k) !== v) { sent.set(k, v); d.push([k, v]); } return d; }
@@ -15,13 +15,11 @@ function changes(W, sent, all) { const d = []; for (const [k, v] of all || chunk
 class Mirror {
   constructor() { this.W = { sys: [], civs: [] }; this.got = new Set(); this.ready = false; }
   put(k, json) {
-    const v = JSON.parse(json), W = this.W, n = +k.slice(1).split('.')[0]; this.got.add(k);
-    if (k === 'm') Object.assign(W, v); else if (k === 'a') W.armies = v; else if (k === 'f') W.fleets = v; else if (k === 'o') this.o = v;
-    else if (k[0] === 'c') W.civs[n] = v; else if (k[0] === 's') { W.sys[n] = Object.assign(W.sys[n] || { tiles: [] }, v[0]); W.sys[n].size = v[1]; this.count = v[2]; }
-    else if (k[0] === 't') { const s = W.sys[n] ||= { tiles: [] }, g = +k.split('.')[1]; v.forEach((t, i) => s.tiles[g * GROUP + i] = t); }
-    if (this.o) this.o.forEach((x, i) => { if (W.sys[i]) { W.sys[i].o = x[0]; W.sys[i].an = !!x[1]; } });
-    if (!this.ready && this.count && ['m', 'a', 'f', 'o'].every(x => this.got.has(x)) && W.civs.filter(Boolean).length === 8 && W.sys.filter(s => s && s.size && s.tiles.filter(Boolean).length === s.size).length === this.count) this.ready = true;
-    return this.ready;
+    const v = JSON.parse(json), W = this.W, [a, b] = k.slice(1).split('.'), n = +a, land = () => W.sys[n] ||= { tiles: [] }; if (k !== 'z') this.got.add(k);
+    if (k === 'z') this.need = v; else if (k === 'a') W.armies = v; else if (k === 'f') W.fleets = v; else if (k === 'o') this.o = v; else if (k[0] === 'm') W[k.slice(1)] = v;
+    else if (k[0] === 'c') (W.civs[n] ||= {})[b] = v; else if (k[0] === 's') Object.assign(land(), v[0]); else if (k[0] === 't') v.forEach((t, i) => { land().tiles[b * GROUP + i] = t; });
+    if (this.o && (k === 'o' || !this.ready)) this.o.forEach((x, i) => { if (W.sys[i]) { W.sys[i].o = x[0]; W.sys[i].an = !!x[1]; } });
+    return this.ready ||= !!this.need && this.got.size >= this.need;
   }
 }
 
