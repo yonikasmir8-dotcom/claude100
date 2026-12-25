@@ -1,7 +1,7 @@
 // Run: node space/test.js runs three parts side by side: rules (with hostile input), battles (balance) and rooms (online and the worker). Name one to run it alone.
 // node space/test.js games plays whole games between AIs instead.
 const PART = process.argv[2]; if (!PART) { Promise.all(['rules', 'battles', 'rooms'].map(p => new Promise(ok => require('child_process').spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(l => { console.log(l.some(x => x) ? 'FAILED' : 'all ok'); process.exit(l.some(x => x) ? 1 : 0); }); } else {
-const assert = require('assert'), D = Object.assign({}, require('./data.js'), require('./paths.js'), require('./more.js'), require('./tales.js')), S = require('./sim.js'), B = require('./battle.js'), N = require('./net.js');
+const assert = require('assert'), D = Object.assign({}, require('./data.js'), require('./paths.js'), require('./more.js'), require('./tales.js'), require('./saga.js')), S = require('./sim.js'), B = require('./battle.js'), N = require('./net.js');
 Object.assign(globalThis, require('./war.js'));
 const GAMES = PART === 'games'; globalThis.STRICT = true;
 const run = (W, s) => { for (const end = W.t + s; W.t < end && !W.over;) S.tick(W); };
@@ -94,7 +94,16 @@ if (PART === 'rules') {
 { // Quests: every step of every tale can be reached and finished, and always says how it ends.
   for (let i = 0; i < D.QUESTS.length; i++) for (let pickAt = 0; pickAt < 3; pickAt++) {
     const W = world(), c = W.civs[0], q = { i, st: 0, p: c.home, at: S.sphere(13).nb[c.cap][0], w: 0, b: 0, t: 0 }; c.qs = [q]; W.sys[c.home].tiles[q.at].o = 0;
-    for (let n = 0; n < 9 && c.qs.length; n++) { rich(c); const s = D.QUESTS[i].s[q.st]; q.w = 999; q.b = -999; Object.assign(c.s, { tiles: 99, worlds: 9, army: 99, fleet: 999, forest: 9, ley: 9, work: 9 }); c.s.b.temple = c.s.b.school = c.s.b.shop = 9; c.s.el = { bloom: 9, rain: 9 }; c.net = { 1: 99 }; c.sb = 99; assert.equal(S.cmd(W, 0, 'quest', [i, Math.min(pickAt, s.o.length - 1)]), null, D.QUESTS[i].n); } assert(c.qd.includes(i), D.QUESTS[i].n);
+    for (let n = 0; n < 9 && c.qs.length; n++) { rich(c); const s = D.QUESTS[i].s[q.st]; q.w = 999; q.b = -999; Object.assign(c.s, { tiles: 99, worlds: 9, army: 99, fleet: 999, forest: 9, ley: 9, work: 9 }); c.s.b.temple = c.s.b.school = c.s.b.shop = 9; c.s.el = { bloom: 9, rain: 9 }; c.net = { 1: 99 }; c.sb = 99; c.cell = [{}]; c.fav[0] = 99; Object.assign(c.s.b, { dock: 9, fort: 9 }); assert.equal(S.cmd(W, 0, 'quest', [i, Math.min(pickAt, s.o.length - 1)]), null, D.QUESTS[i].n); } assert(c.qd.includes(i), D.QUESTS[i].n);
+  }
+}
+{ // Tales: every happening can be told and answered three ways, what is chosen is remembered, and nothing is told out of turn.
+  EVENTS.forEach((E, i) => E.o.forEach((_, k) => { const W = world(), c = W.civs[0]; W.civs.forEach(x => { x.think = 1e9; }); c.pat = 0; c.age = E.a[0]; const e = { i, v: 1, m: 'Nobody' }; assert(!/[{}]|undefined/.test(told(W, c, E.t, e))); c.ev = { ...e, till: 1e9 }; boons(W, c, E.o[k][3], e); assert.equal(S.cmd(W, 0, 'event', [k]), null, E.n); run(W, 2); if (E.k) assert.equal(c.ch[E.k][0], k); assert(Object.values(c.m).every(Number.isFinite), E.n); }));
+  const W = world(), c = W.civs[0], at = k => EVENTS.findIndex(e => e.k === k), all = () => { const l = new Set(); for (let n = 0; n < 400; n++) { const e = nextTale(W, c); if (e) l.add(e.i); } return l; };
+  c.age = 4; W.t = 5000; assert(!all().has(at('promise2'))); c.ch = { promise: [0, 100, -1] }; assert(all().has(at('promise2'))); c.ch = { promise: [1, 100, -1] }; assert(!all().has(at('promise2')));
+  for (let i = 0; i < CRISES.length; i++) {
+    const W = world(), r = Math.random; let n = 0; W.civs.forEach(x => { x.think = 1e9; }); W.civs[2].age = 9; Math.random = () => [.001, (i + .5) / CRISES.length][n++] ?? r(); crisis(W); Math.random = r; assert.equal(W.cris.i, i); assert.equal(crisisNow(W).n, CRISES[i].n); assert.equal(W.fleets.some(f => f.cz), !CRISES[i].cure);
+    run(W, 12); assert(W.civs.every(c => Object.values(c.m).every(Number.isFinite))); W.cris.t = -1e4; run(W, 6); assert(W.cris.over, CRISES[i].n); assert.equal(crisisNow(W), null);
   }
 }
 { // Online: a mirror fed only with changes ends up with the same world.

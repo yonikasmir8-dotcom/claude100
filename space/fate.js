@@ -1,6 +1,6 @@
 // How a people becomes unlike any other: paths, powers, elements, gods, crossroads, quests, minor nations and crises.
 // Uses the helpers of sim.js, which calls these functions back.
-if (typeof module !== 'undefined') Object.assign(globalThis, require('./tales.js'));
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./saga.js'));
 
 const omen = (W, k) => W.om.reduce((x, o) => x * (OMENS[o][k] ?? 1), 1), perk = (c, k) => c.pk.includes(k);
 const weighted = (list, w) => { let r = Math.random() * list.reduce((a, x) => a + w(x), 0); for (const x of list) if ((r -= w(x)) <= 0) return x; return list[list.length - 1]; };
@@ -46,11 +46,11 @@ function character(W, c, put) {
   c.cnt = PATHS.map((_, p) => c.gain[p] || 0); for (const t of c.tech) c.cnt[TECH[t].p]++;
   const top = c.cnt.indexOf(Math.max(...c.cnt)); c.main = c.cnt[top] >= 3 ? top : -1;
   for (const k in CONFLUX) if (c.cnt[parseInt(k[0], 16)] >= 4 && c.cnt[parseInt(k[1], 16)] >= 4) { put(CONFLUX[k][1], 1, CONFLUX[k][0], 'Meeting paths'); if (!c.cx.includes(k)) { c.cx.push(k); msg(W, c, `Two paths meet: ${CONFLUX[k][0]}. ${fxText(CONFLUX[k][1])}.`, 'good'); } }
-  for (const t of customs(c)) put(t[1], 1, t[0], 'Traditions');
+  for (const t of customs(c)) put(t[1], 1, t[0], 'Traditions'); if (W.cris && !W.cris.over && CRISES[W.cris.i].fx) put(CRISES[W.cris.i].fx, 1, CRISES[W.cris.i].n);
   c.fav.forEach((v, x) => { const G = GODS[W.gods[x]]; [30, 60, 90].forEach((n, i) => { if (v >= n) put(steps(G.fx[i], 1 + i * .4), 1, G.n, 'Gods'); }); });
 }
 // ---- Identity ----
-const customs = c => c.et.flatMap((v, a) => { const l = ETHOS[a].tr[v > 0 ? 1 : 0]; return Math.abs(v) >= 70 ? l : Math.abs(v) >= 35 ? [l[0]] : []; });
+const customs = c => c.et.flatMap((v, a) => { const l = ETHOS[a].tr[v > 0 ? 1 : 0]; return Math.abs(v) >= 70 ? l : Math.abs(v) >= 35 ? [l[0]] : []; }).concat(blends(c));
 function shift(W, c, a, n) { const was = customs(c).map(t => t[0]).join(); c.et[a] = clamp(c.et[a] + n, -100, 100); const now = customs(c); if (now.map(t => t[0]).join() === was) return; const fresh = now.find(t => !was.includes(t[0])); if (fresh) msg(W, c, `A new tradition: ${fresh[0]}. ${fxText(fresh[1])}.`, 'good'); recalc(W, c); rename(W, c); }
 function rename(W, c) {
   if (c.age < 2) return; const N = NATURE[c.f], a = c.et.map(Math.abs), k = a.indexOf(Math.max(...a)), n = `${a[k] >= 35 ? EPITHET[k][c.et[k] > 0 ? 1 : 0] + ' ' : ''}${N.adj} ${STATE[c.gv][c.et[0] > 0 ? 1 : 0]}`;
@@ -179,7 +179,7 @@ function chooseOrigin(W, c, k) {
 function newAge(W, c) { deal(W, c, c.age); if (c.age % 2) offerBranch(W, c); c.xrAt = Math.min(c.xrAt, W.t + 25); rename(W, c); }
 
 // ---- Quests ----
-const COUNT = { conq: c => c.conq, tech: c => c.tech.length, foc: c => c.foc.length, casts: c => c.casts, age: c => c.age, order: c => c.sb, army: c => c.s.army, fleet: c => c.s.fleet, tiles: c => c.s.tiles, worlds: c => c.s.worlds, net: c => Math.max(0, ...Object.values(c.net)), temple: c => c.s.b.temple + c.s.b.sanctum, school: c => c.s.b.school, shop: c => c.s.b.shop, forests: c => c.s.forest, bloom: c => c.s.el.bloom || 0, wet: c => (c.s.el.rain || 0) + (c.s.work >= 3 ? 1 : 0), ley: c => c.s.ley };
+const COUNT = { ...TALLY, conq: c => c.conq, tech: c => c.tech.length, foc: c => c.foc.length, casts: c => c.casts, age: c => c.age, order: c => c.sb, army: c => c.s.army, fleet: c => c.s.fleet, tiles: c => c.s.tiles, worlds: c => c.s.worlds, net: c => Math.max(0, ...Object.values(c.net)), temple: c => c.s.b.temple + c.s.b.sanctum, school: c => c.s.b.school, shop: c => c.s.b.shop, forests: c => c.s.forest, bloom: c => c.s.el.bloom || 0, wet: c => (c.s.el.rain || 0) + (c.s.work >= 3 ? 1 : 0), ley: c => c.s.ley };
 function questAsk(W, c, q) {
   const S = QUESTS[q.i].s[q.st]; if (S.k === 'pay') return scale(S.c, S.c.ae || S.c.inf ? 1 : COST(c.age) * .8); return null;
 }
@@ -192,14 +192,13 @@ function beginStep(W, c, q, st) { q.st = st; q.w = 0; const S = QUESTS[q.i].s[st
 function questing(W, c) {
   const war = atWar(W, c); for (const q of c.qs) { if (QUESTS[q.i].s[q.st].k === 'wait' && !war) q.w = (q.w || 0) + 1; if (c.ai && (W.t - q.t > 200 || questAt(W, c, q)[0] >= questAt(W, c, q)[1])) { if (questAt(W, c, q)[0] >= questAt(W, c, q)[1]) advance(W, c, q, rnd(QUESTS[q.i].s[q.st].o.length)); else c.qs = c.qs.filter(x => x !== q); } }
   if (c.qs.length >= 3 || W.t < c.qAt) return; c.qAt = W.t + (110 + rnd(90)) * Math.min(4, W.pace) ** .7;
-  const l = QUESTS.map((_, i) => i).filter(i => QUESTS[i].a[0] <= c.age && QUESTS[i].a[1] >= c.age && !c.qd.includes(i) && !c.qs.some(q => q.i === i)); if (!l.length) return;
-  const i = pick(l), Q = QUESTS[i], s = W.sys[c.home], S = sphere(s.f), near = around(s.f, c.cap, s.f > 8 ? 9 : 4).slice(1), ok = near.filter(j => s.tiles[j].t && s.tiles[j].o !== c.i && (!Q.sea || S.nb[j].some(k => !s.tiles[k].t))), at = Q.lair ? s.tiles.findIndex((t, j) => t.lr !== undefined && near.includes(j)) : -1;
-  const q = { i, st: 0, p: c.home, at: at >= 0 ? at : ok.length ? ok[Math.min(ok.length - 1, 3 + rnd(12))] : c.cap }; beginStep(W, c, q, 0); c.qs.push(q); reveal(W, c, q.p, q.at, 1); msg(W, c, `A tale begins: ${Q.n}.`, 'info', { p: q.p, i: q.at });
+  const l = QUESTS.map((_, i) => i).filter(i => QUESTS[i].a[0] <= c.age && QUESTS[i].a[1] >= c.age && !c.qd.includes(i) && !c.qs.some(q => q.i === i) && befits(W, c, QUESTS[i].if)); if (!l.length) return;
+  const i = weighted(l, i => QUESTS[i].if ? 3 : 1), Q = QUESTS[i], s = W.sys[c.home], S = sphere(s.f), near = around(s.f, c.cap, s.f > 8 ? 9 : 4).slice(1), ok = near.filter(j => s.tiles[j].t && s.tiles[j].o !== c.i && (!Q.sea || S.nb[j].some(k => !s.tiles[k].t))), at = Q.lair ? s.tiles.findIndex((t, j) => t.lr !== undefined && near.includes(j)) : -1;
+  const q = { i, ...befits(W, c, Q.if), st: 0, p: c.home, at: at >= 0 ? at : ok.length ? ok[Math.min(ok.length - 1, 3 + rnd(12))] : c.cap }; beginStep(W, c, q, 0); c.qs.push(q); reveal(W, c, q.p, q.at, 1); msg(W, c, `A tale begins: ${Q.n}.`, 'info', { p: q.p, i: q.at });
 }
 function advance(W, c, q, k) {
   const S = QUESTS[q.i].s[q.st], o = S.o[k]; if (!o) fail('Bad value'); const [a, b] = questAt(W, c, q); if (a < b) fail('Not yet'); if (S.k === 'pay' && !pay(c, questAsk(W, c, q))) fail('You cannot afford it');
-  const R = o[2]; if (R.fx) c.leg.push([QUESTS[q.i].n, R.fx]); if (R.give) give(c, R.give, COST(c.age)); if (R.relic) relic(W, c); if (R.units) muster(W, c, R.units.map(n => n * (1 + c.age * .15))); if (R.eth) shift(W, c, ...R.eth); if (R.path !== undefined && !shutOut(c, R.path)) c.gain[R.path] = (c.gain[R.path] || 0) + 1; if (R.el) for (const j of around(W.sys[q.p].f, q.at, 1)) touch(W, q.p, j, R.el, c.i); if (R.ley) W.sys[q.p].tiles[q.at].ly = 1;
-  recalc(W, c); if (o[1] !== null) return beginStep(W, c, q, o[1]);
+  const R = o[2]; bestow(W, c, R, QUESTS[q.i].n, q.p, q.at, q); if (o[1] !== null) return beginStep(W, c, q, o[1]);
   c.qs = c.qs.filter(x => x !== q); c.qd.push(q.i); c.end.push([q.i, q.st, k]); deed(W, c, 'quest', 2); W.tale.push([Math.round(W.t), `${c.n}, “${QUESTS[q.i].n}”: ${R.line}`]); msg(W, c, R.line, 'good');
 }
 
@@ -215,8 +214,12 @@ function court(W, c, x) {
 // ---- The end of the quiet: one of the great crises, once somebody reaches the Stellar Age ----
 function crisis(W) {
   const K = W.cris, top = Math.max(...W.civs.filter(c => !c.dead).map(c => c.age));
-  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length); W.cris = { i, t: W.t }; const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * .7 * DIFFS[W.diff].rough; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const rim = W.sys.map((s, p) => p).sort((a, b) => Math.hypot(W.sys[b].x, W.sys[b].y) - Math.hypot(W.sys[a].x, W.sys[a].y)); for (let k = 0; k < 6; k++) { const s = [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
-  if (K.over || W.t % 5) return; const l = W.fleets.filter(f => f.cz);
+  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length), X = CRISES[i]; W.cris = { i, t: W.t }; if (X.cure) { W.cris.b = cureOf(W); W.cris.q = Math.max(X.cure[1], Math.round(W.cris.b * .2)); } for (const c of W.civs) recalc(W, c); const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * (X.k ?? .7) * DIFFS[W.diff].rough; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const far = p => Math.hypot(W.sys[p].x, W.sys[p].y), rim = X.from === 'homes' ? W.civs.filter(c => !c.dead).map(c => c.home) : W.sys.map((s, p) => p).sort((a, b) => X.from === 'core' ? far(a) - far(b) : far(b) - far(a)); for (let k = 0; k < (X.cure ? 0 : X.packs ?? 6); k++) { const s = X.packs > 6 ? [0, 0, 0, 0, 0, 0] : [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
+  if (K.over || W.t % 5) return; const l = W.fleets.filter(f => f.cz), X = CRISES[K.i];
+  if (X.cure) {
+    const won_ = cureOf(W) - (K.b || 0) >= K.q; if (won_ || W.t - K.t > 900) { K.over = 1; tell(W, won_ ? `${X.n}: it is over, and it took all of you.` : `${X.n}: it has passed. It took what it came for.`, won_ ? 'good' : 'bad'); for (const c of W.civs) if (!c.dead) { if (won_) { c.r.inf += 60; relic(W, c); } else { c.sb = Math.max(5, c.sb - 20); c.pop *= .85; } recalc(W, c); } return; }
+    for (const c of W.civs) if (!c.dead && Math.random() < .5) { const l = []; W.sys[c.home].tiles.forEach((t, i) => { if (t.o === c.i) l.push(i); }); if (l.length) touch(W, c.home, pick(l), X.el); } return;
+  }
   if (!l.length || W.t - K.t > 900) { K.over = 1; W.fleets = W.fleets.filter(f => !f.cz); tell(W, l.length ? `${CRISES[K.i].n}: it is over. Nobody is sure who won.` : `${CRISES[K.i].n}: it is over. You are all still here.`, 'good'); for (const c of W.civs) if (!c.dead) { c.r.inf += 60; relic(W, c); } return; }
   for (const f of l) {
     const s = W.sys[f.at]; if (f.g || f.f) continue; if (s.tiles.length && s.o >= 0) { const i = rnd(s.tiles.length); touch(W, f.at, i, CRISES[K.i].el); s.tiles[i].g *= .5; const t = s.tiles[i], c = W.civs[t.o]; if (t.l > 1) { if (Math.random() < .35) t.l--; } else if (c && Math.random() < .3 && !(c.home === f.at && c.cap === i)) { Object.assign(t, { o: WILD, b: null, j: null, l: 0, g: 0 }); msg(W, c, `${CRISES[K.i].n}: a territory on ${s.n} has gone silent.`, 'bad', { p: f.at, i }); } }
@@ -258,4 +261,4 @@ const FATES = {
   patron(W, c, g) { whole(g, W.gods.length); if (c.pat === g) fail('Already your patron'); if (c.pat !== null && !pay(c, { inf: ip(c, 50) })) fail('Not enough influence'); if (c.pat !== null) c.fav[c.pat] = Math.max(-100, c.fav[c.pat] - 40); c.pat = g; favour(W, c, g, 10); recalc(W, c); },
   worship(W, c, g) { whole(g, W.gods.length); if ((c.wsh || 0) > W.t) fail('The rites take time'); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.wsh = W.t + 20; favour(W, c, g, 14); },
 };
-if (typeof module !== 'undefined') module.exports = { omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, spread, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };
+if (typeof module !== 'undefined') module.exports = { weighted, omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, spread, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };

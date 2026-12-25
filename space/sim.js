@@ -561,11 +561,11 @@ function life(W, c) {
   c.pop = Math.max(3, c.pop * (1 + room));
   if (!c.res && (c.autoR || c.ai)) c.res = nextTech(c);
   if (c.res) { const t = c.res; c.pr[t] = (c.pr[t] || 0) + c.rate.sci; if (c.pr[t] >= techCost(W, c, t)) { learn(W, c, t); msg(W, c, `Discovery: ${TECH[t].n}. ${fxText(TECH[t].fx)}.`, 'good'); if (c.autoR) c.res = nextTech(c); } }
-  if (c.fo && ++c.fp >= FOCUS_SEC * Math.min(4, W.pace) ** .6) { const F = FOCUS[c.fo]; c.foc.push(c.fo); c.fo = null; c.fp = 0; if (F.give) give(c, F.give, COST(c.age)); recalc(W, c); msg(W, c, `Focus complete: ${F.n}. ${fxText(F.fx)}.`, 'good'); }
+  if (c.fo && ++c.fp >= FOCUS_SEC * Math.min(4, W.pace) ** .6) { const F = FOCUS[c.fo]; c.foc.push(c.fo); c.fo = null; c.fp = 0; if (F.give) give(c, F.give, COST(c.age)); if (F.do) bestow(W, c, F.do, F.n, c.home, c.cap); recalc(W, c); msg(W, c, `Focus complete: ${F.n}. ${fxText(F.fx)}.`, 'good'); }
   if (c.tmp.some(x => x.till < W.t)) { if (c.tmp.some(x => x.sleep && x.till < W.t)) for (const a of W.armies) if (a.o === c.i) a.or *= .5; c.tmp = c.tmp.filter(x => x.till >= W.t); recalc(W, c); }
   if (c.nk > 0) c.nk--;
   if (c.ev && W.t > c.ev.till) chooseEvent(W, c, 2);
-  if (!c.ev && W.t > c.evAt) { const l = EVENTS.map((e, i) => i).filter(i => c.age >= EVENTS[i].a[0] && c.age <= EVENTS[i].a[1] && !c.evd.includes(i)); if (!l.length) c.evd = []; else { c.ev = { i: pick(l), till: W.t + 90 }; c.evd.push(c.ev.i); c.evAt = W.t + 150 + rnd(90); if (c.ai) chooseEvent(W, c, rnd(3)); } }
+  if (!c.ev && W.t > c.evAt) { const e = nextTale(W, c); if (e) { c.ev = { ...e, till: W.t + 90 }; c.evd.push(c.ev.i); c.evAt = W.t + 150 + rnd(90); if (c.ai) chooseEvent(W, c, rnd(3)); } }
   c.offers = c.offers.filter(o => o.till > W.t); if (beat % 5 === 0 || !c.adj) borders(W, c); raiders(W, c); works(W, c);
   society(W, c); fate(W, c); campaign(W, c); if (c.back) { for (const n of c.back) { muster(W, c, [n, 0, 0]); W.armies[W.armies.length - 1].re = 1; } delete c.back; }
   if (c.who) W.sys.forEach((s, p) => { if (s.tiles.length && (c.s.at.has(p) || W.armies.some(a => a.p === p && a.o === c.i) || W.fleets.some(f => f.o === c.i && f.at === p && !f.g))) remember(W, c, p, sight(W, c, p)); });
@@ -628,8 +628,8 @@ function congress(W) {
   W.vote = null; W.voteAt = W.t + LAW_SEC; W.civs.forEach(c => recalc(W, c));
 }
 function chooseEvent(W, c, i) {
-  const o = EVENTS[c.ev.i].o[i]; c.ev = null;
-  give(c, o[1], COST(c.age)); if (o[2]) { c.tmp.push({ fx: o[2], till: W.t + 240 }); recalc(W, c); }
+  const e = c.ev, E = EVENTS[e.i], o = E.o[i]; c.ev = null; if (E.k) (c.ch ||= {})[E.k] = [i, Math.round(W.t), e.v ?? -1, e.m];
+  give(c, o[1], COST(c.age)); if (o[2]) { c.tmp.push({ fx: o[2], till: W.t + 240, n: E.n }); recalc(W, c); } if (o[3]) bestow(W, c, o[3], E.n, c.home, c.cap, e);
 }
 const nextTech = c => { const l = c.deck.flatMap((h, a) => h.map(x => x[0])).filter(t => !c.tech.includes(t)); return l.sort((a, b) => (TECH[a].cost - (c.pr[a] || 0)) / (1 + c.cnt[TECH[a].p] * .06) - (TECH[b].cost - (c.pr[b] || 0)) / (1 + c.cnt[TECH[b].p] * .06))[0] || null; };
 

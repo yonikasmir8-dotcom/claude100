@@ -15,7 +15,7 @@
 //     { k: 're', id, out }          the one answer to 'cmd' (null or what went wrong), 'settle' (what happened) or 'save' (text). Always after the update it caused
 //     { k: 'error', text, stop }    something threw. stop: time has been stopped because it keeps happening
 {
-  const FILES = ['data.js', 'paths.js', 'more.js', 'tales.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js'], node = typeof importScripts !== 'function';
+  const FILES = ['data.js', 'paths.js', 'more.js', 'tales.js', 'saga.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js'], node = typeof importScripts !== 'function';
   if (node) { for (const f of ['./sim.js', './battle.js', './net.js']) Object.assign(globalThis, require(f)); const p = require('worker_threads').parentPort; globalThis.postMessage = m => p.postMessage(m); p.on('message', m => onmessage({ data: m })); }
   else importScripts(...FILES.map(f => (self.BASE || '') + f)); // BASE: set when this file was started from a blob, which has no folder of its own
   const PIECE = 60000, holds = new Set(); let W = null, speed = 1, owed = 0, last = 0, sent = new Map(), next = 0, faults = 0;

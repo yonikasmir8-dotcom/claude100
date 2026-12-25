@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), S = require('./sim.js'), N = require('./net.js');
 const PORT = +process.env.PORT || 8080, MAX_ROOMS = +process.env.MAX_ROOMS || 40, IDLE = 10 * 60e3, AWAY = 45e3;
 const KINDS = { html: 'text/html', css: 'text/css', js: 'text/javascript', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json', woff2: 'font/woff2' };
-const FILES = ['index.html', 'style.css', 'kit.css', 'screens.css', 'data.js', 'paths.js', 'more.js', 'tales.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js', 'simworker.js', 'models.js', 'gfx.js', 'flags.js', 'people.js', 'panels.js', 'tutorial.js', 'ui.js', 'three.min.js', 'sw.js', 'manifest.webmanifest', 'icon.svg'];
+const FILES = ['index.html', 'style.css', 'kit.css', 'screens.css', 'data.js', 'paths.js', 'more.js', 'tales.js', 'saga.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js', 'simworker.js', 'models.js', 'gfx.js', 'flags.js', 'people.js', 'panels.js', 'tutorial.js', 'ui.js', 'three.min.js', 'sw.js', 'manifest.webmanifest', 'icon.svg'];
 // Pictures: any plain name under art/. The pattern has no room for a dot outside the ending, so nobody climbs out of the folder.
 const served = f => FILES.includes(f) || /^art(\/[\w-]+)+\.(webp|png|jpg|svg|json|woff2)$/.test(f);
 const rooms = new Map(), joins = new Map();
