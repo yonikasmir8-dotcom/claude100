@@ -1,12 +1,23 @@
 // Online play. One side runs the world (the Node server, or a player hosting a room) and sends only what changed.
 // shortcut: every client receives the whole world, so a modified client could look behind closed borders; filter chunks per player if play becomes competitive.
 const GROUP = 40, slim = v => JSON.stringify(v, (k, x) => typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x);
+// A cheap fingerprint of a strip of land, so that only strips that changed are written out again.
+// shortcut: 53 bits of hash; two different strips could in theory look alike, and the change would then wait for the next one.
+function print(l, a, z) {
+  let h = 7, g = 11; const add = n => { h = Math.imul(h ^ n, 16777619); g = Math.imul(g, 31) + n | 0; };
+  for (let i = a; i < z; i++) { const t = l[i]; for (const k in t) { const v = t[k]; add(k.charCodeAt(0) * 256 + k.charCodeAt(k.length - 1)); if (typeof v === 'number') add(v * 1024 | 0); else if (v) { const s = typeof v === 'string' ? v : JSON.stringify(v); for (let x = 0; x < s.length; x++) add(s.charCodeAt(x)); } } add(-1); }
+  return (h >>> 0) * 2097152 + (g >>> 11);
+}
+const strips = new WeakMap();
 // One chunk per field of the world and of each people, per army list and per strip of land, so a quiet second costs almost nothing.
 function chunks(W) {
   const out = new Map(), { sys, civs, armies, fleets, ...meta } = W, put = (k, v) => { if (v !== undefined) out.set(k, slim(v)); };
-  for (const k in meta) put('m' + k, meta[k]); put('a', armies); put('f', fleets); put('o', sys.map(s => [s.o, s.an ? 1 : 0]));
+  for (const k in meta) put('m' + k, meta[k]); out.set('mt', String(W.t)); put('a', armies); put('f', fleets); put('o', sys.map(s => [s.o, s.an ? 1 : 0]));
   civs.forEach((c, i) => { for (const k in c) put(`c${i}.${k}`, c[k]); });
-  sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; put('s' + p, [info, tiles.length]); for (let g = 0; g * GROUP < tiles.length; g++) put(`t${p}.${g}`, tiles.slice(g * GROUP, (g + 1) * GROUP)); });
+  sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; put('s' + p, [info, tiles.length]); 
+    let old = strips.get(tiles); if (!old) strips.set(tiles, old = []);
+    for (let g = 0; g * GROUP < tiles.length; g++) { const z = Math.min(tiles.length, (g + 1) * GROUP), h = print(tiles, g * GROUP, z); if (!old[g] || old[g][0] !== h) old[g] = [h, slim(tiles.slice(g * GROUP, z))]; out.set(`t${p}.${g}`, old[g][1]); }
+  });
   put('z', out.size); return out;
 }
 // Returns the chunks this receiver has not seen yet, and remembers them as sent.
@@ -31,6 +42,33 @@ async function joinServer({ code, name, make }, on) {
   es.addEventListener('gone', () => { es.close(); on.ended?.('This room has closed.'); });
   es.onerror = () => { if (es.readyState === 2) on.ended?.('The connection to this room was lost.'); else if (!lost) { lost = true; on.link?.(false); } };
   return { me: s.me, code: s.code, send: (n, a) => post('api/cmd', { room: s.code, token: s.token, n, a }).then(r => r.error || null, e => e.message), close() { es.close(); navigator.sendBeacon?.('api/leave', JSON.stringify({ room: s.code, token: s.token })); } };
+}
+// A world of one's own, run by simworker.js so that the page never waits for it. start: { W } for a saved world, or { make } with newWorld() options.
+// Answers null where workers are not allowed (a page opened from disk, very old browsers): then run tick() on the page as before.
+// Beyond the other links it has: W, speed(v), hold(why, on), save() → JSON text, settle(battleReport(B, fled)) → what happened. on.error(text, stopped) hears of faults.
+async function localLink(start, on, me = 0) {
+  if (typeof Worker === 'undefined') return null; const base = new URL('.', document.baseURI).href;
+  const open = url => new Promise(ok => { let w; try { w = new Worker(url); } catch { return ok(null); } const no = () => { w.terminate(); ok(null); }, t = setTimeout(no, 15000); w.onerror = e => { e.preventDefault?.(); clearTimeout(t); no(); }; w.onmessage = e => { if (e.data.k === 'up') { clearTimeout(t); ok(w); } }; });
+  let w = location.protocol === 'file:' ? null : await open(base + 'simworker.js');
+  if (!w && location.protocol !== 'file:') { const b = URL.createObjectURL(new Blob([`self.BASE=${JSON.stringify(base)};importScripts(self.BASE+'simworker.js')`], { type: 'text/javascript' })); w = await open(b); URL.revokeObjectURL(b); } // a sandboxed frame has no origin, but may start a blob
+  return w && linkWorker(w, start, on, me);
+}
+function linkWorker(w, start, on, me = 0) {
+  const M = new Mirror(), waits = new Map(); let id = 0, whole = null, shut = false;
+  const ask = m => new Promise(done => { if (shut) return done(m.k === 'save' ? null : 'This world is closed'); waits.set(++id, done); w.postMessage({ ...m, id }); });
+  const unseen = () => w.postMessage({ k: 'hold', why: 'hidden', on: document.hidden });
+  const link = { me, local: true, W: M.W, send: (n, a) => ask({ k: 'cmd', who: me, n, a }), speed: v => w.postMessage({ k: 'speed', v }), hold: (why, on) => w.postMessage({ k: 'hold', why, on }), settle: r => ask({ k: 'settle', who: me, r }), save: () => ask({ k: 'save' }), close() { shut = true; w.terminate(); for (const f of waits.values()) f(null); waits.clear(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', unseen); } };
+  return new Promise((ok, no) => {
+    w.onmessage = ({ data: m }) => {
+      if (shut) return;
+      if (m.k === 'd') { for (const [k, v] of m.d) M.put(k, v); if (m.end && M.ready) { if (!whole) { whole = link; ok(link); } on.world?.(M.W); } }
+      else if (m.k === 're') { const f = waits.get(m.id); waits.delete(m.id); f?.(m.out); }
+      else if (m.k === 'error') { console.error(m.text); if (!whole) { link.close(); no(Error('That world could not be opened.')); } on.error?.(m.text, m.stop); }
+    };
+    w.onerror = e => { const t = e.message || 'The world stopped'; if (!whole) no(Error(t)); on.error?.(t, true); for (const f of waits.values()) f(t); waits.clear(); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', unseen);
+    w.postMessage(start.make ? { k: 'new', o: start.make } : { k: 'load', W: start.W, me });
+  });
 }
 // Rooms on a hosted page: the host's device runs the world. Once a second it packs what changed into one squeezed batch and sends it in
 // numbered pieces. Messages may drop: a guest who misses one says hello again and gets the whole world.
@@ -66,4 +104,4 @@ async function joinRoom(lobby, { code, name }, on) {
   const watch = setInterval(() => on.link?.(Date.now() - heard < 8000), 2000);
   return { me, code, send: (n, a) => new Promise(done => { const k = ++id; waits.set(k, done); setTimeout(() => { if (waits.delete(k)) done(null); }, 1500); room.emit('cmd', { n, a, id: k }).catch(e => { waits.delete(k); done(e.code === 'not_permitted' ? 'Ask the owner of this page for contributor access to play here' : 'Not sent. Try again'); }); }), close() { clearInterval(watch); room.leave(); } };
 }
-if (typeof module !== 'undefined') module.exports = { chunks, changes, Mirror, hostRoom, joinRoom };
+if (typeof module !== 'undefined') module.exports = { chunks, changes, Mirror, linkWorker, hostRoom, joinRoom };

@@ -343,6 +343,22 @@ function settleField(W, p, i, me, B, fled) {
   B.sides.forEach((s, x) => { const left = B.over[x], tot = sum(s.s.slice(0, 7)) || 1, all = sum(s.s.slice(0, 7).map((n, k) => n * left[k])) / tot; for (const id of s.l) { const a = W.armies.find(a => a.id === id); if (!a) continue; const was = sum(a.u), foe = B.sides[1 - x].o; a.u = a.u.map((n, k) => { const f = KIND_OF.indexOf(k); return n * (f >= 0 ? left[f] : k >= CHAMP0 ? left[8] : all); }); const gone = was - sum(a.u), c = W.civs[a.o]; res[x] += gone; a.by = foe; a.xp = Math.min(1, a.xp + .06 + gone / Math.max(1, was) * .15); a.or = B.won === x && !fled ? Math.max(a.or * .7, .45) : .02; c.ww += gone * .25; c.dead_ = (c.dead_ || 0) + gone; if (foe >= 0 && c.i !== foe) W.score[foe][c.i] += gone * .5; const m = leader(c, 'p', p); if (m) drillUp(W, c, m, B.won === x ? .9 : .4); if (B.won === x) won(W, a, B.sides[1 - x].l.map(id => W.armies.find(b => b.id === id)).filter(Boolean), t); } if (s.s[7]) t.g *= left[7]; });
   if (B.won === 0 && !fled && B.ground.def === 1) t.g = Math.min(t.g, .01); W.civs[me].cp = Math.min(10, (W.civs[me].cp || 0) + (B.won === 0 && !fled ? 2 : 0)); return res;
 }
+// The same for any battle fought by hand, from a battleReport(). Returns { won: 1 yours, 0 lost, null neither, lost, theirs, fled }, in soldiers or ships.
+function settleBattle(W, me, r) {
+  const s = W.sys[r.p], c = W.civs[me];
+  if (r.land) {
+    const [mine_, theirs] = settleField(W, r.p, r.i, me, { sides: r.sides, over: r.over, won: r.won, ground: { def: r.def } }, r.fled);
+    if (r.fled) for (const id of r.sides[0].l) { const a = W.armies.find(a => a.id === id && a.o === me), to = a && sphere(s.f).nb[a.at].find(j => s.tiles[j].o === me); if (to !== undefined) { a.path = [to]; a.g = .4; a.ret = 1; } }
+    census(W); return { won: r.won === 0 && !r.fled ? 1 : 0, lost: Math.round(mine_ * 100), theirs: Math.round(theirs * 100), fled: r.fled };
+  }
+  const sides = [r.mine, r.foes].map((l, i) => W.fleets.filter(f => l.includes(f.id) && f.at === r.p && (f.o === me) === !i)), count = l => sum(l.map(f => sum(f.s.map(Math.ceil)))), was = sides.map(count);
+  sides.forEach((l, i) => { for (let k = 0; k < 6; k++) { const had = r.sides[i].s[k], q = had ? clamp(r.over[i][k] / had) * (r.fled && !i ? .9 : 1) : 0; for (const f of l) f.s[k] *= q; } });
+  // Stations lost in the fight are gone from the ground too.
+  [t => t.o === me, t => t.o >= 0 && hostile(W, t.o, me)].forEach((test, i) => { let gone = Math.round((r.sides[i].st || 0) - (r.over[i][6] || 0)); for (const t of s.tiles) if (gone > 0 && t.b === 'battery' && !t.j && test(t)) { t.b = null; gone--; } });
+  const left = sides.map(l => sum(l.map(f => sum(f.s)))), lost = was.map((n, i) => n - count(sides[i]));
+  if (r.fled) for (const f of sides[0]) if (sum(f.s) > .15) { const to = s.links.find(j => W.sys[j].o === me) ?? s.links[0]; if (to !== undefined) cmd(W, me, 'fleet', [f.id, to]); }
+  census(W); return { won: r.fled ? 0 : left[1] < .2 ? 1 : left[0] < .2 ? 0 : null, lost: lost[0], theirs: lost[1], fled: r.fled };
+}
 
 const WARS = {
   equip(W, c, g, s, o) { whole(g, 3); whole(s, 3); whole(o, GEAR[s].o.length); if (c.gr[g][s] === o) fail('Already issued'); if (c.age < (GEAR[s].o[o].age || 0)) fail('Not available yet'); const n = sum(W.armies.filter(a => a.o === c.i).map(a => kinds(a.u)[g])); if (!pay(c, scale({ ma: 6 + n * 1.2 }, COST(c.age)))) fail('Not enough materials'); c.gr[g][s] = o; },
@@ -366,4 +382,4 @@ function enlistWorld(W) {
   for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
   for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c); return W;
 }
-if (typeof module !== 'undefined') module.exports = { pitched, settleField, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
+if (typeof module !== 'undefined') module.exports = { pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };

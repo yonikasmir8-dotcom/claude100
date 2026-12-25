@@ -78,6 +78,8 @@ function outcome(B) {
   for (const u of B.units) if (!u.drone) left[u.side][u.k] += B.z / SHIPS[u.k].pack;
   return left.map((l, i) => l.map((n, k) => Math.min(k < 6 ? B.sides[i].s[k] : B.sides[i].st || 0, n)));
 }
+// A finished battle as plain data, for settleBattle() in war.js, wherever the world is being run. A fleet battle needs mine and foes: the fleets that fought.
+const battleReport = (B, fled) => ({ land: !!B.land, p: B.p, i: B.i, fled: !!fled, over: B.over || outcome(B), won: B.won, def: B.def, sides: B.sides.map(s => ({ o: s.o, s: [...s.s], st: s.st || 0, l: s.l || [] })), mine: (B.mine || []).map(f => f.id), foes: (B.foes || []).map(f => f.id) });
 function autoAbilities(B, side) {
   if (B.land) return captain(B, side);
   if (B.t < 5) return;
@@ -159,4 +161,4 @@ function captain(B, side) {
   const close = mine.filter(u => u.tg && Math.hypot(u.tg.x - u.x, u.tg.y - u.y) < 48).length; if (close > mine.length * .4) ability(B, side, 'salvo'); if (mine.filter(u => u.hit < 2).length > mine.length * .5) ability(B, side, 'shield');
   if (Math.floor(B.t) % 3) return; for (const k of [0, 4, 5]) { const l = mine.filter(u => u.k === k); if (l.length) B.form[side][k] = l.some(u => foes.some(v => FIELD[v.k].kind === 1 && Math.hypot(v.x - u.x, v.y - u.y) < 38)) ? 1 : foes.filter(v => FIELD[v.k].kind === 2).length > foes.length * .4 ? 2 : 0; }
 }
-if (typeof module !== 'undefined') module.exports = { FIELD, FORMS, createField, rally, rise, createBattle, stepBattle, autoAbilities, outcome };
+if (typeof module !== 'undefined') module.exports = { battleReport, FIELD, FORMS, createField, rally, rise, createBattle, stepBattle, autoAbilities, outcome };
