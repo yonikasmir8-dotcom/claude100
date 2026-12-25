@@ -204,7 +204,7 @@ function breakdown(W, c, key) {
 const boost = (W, c) => c.ai ? DIFFS[W.diff].eco : 1;
 // What soldiers, crews and freshly taken land cost to keep, a second. The first few guards live off the village.
 const towns = c => (sum(Object.values(c.s.b)) + c.s.lv - c.s.tiles) * OUT(c.age); // buildings, and every step a place has grown
-const upkeep = (c, key) => key === 'cr' ? [['Upkeep of towns', -towns(c) * .045], ['Pay for armies', -Math.max(0, c.s.army - 4) * .05 * OUT(c.age)], ['Pay for crews', -c.s.fleet / 12 * .05 * OUT(c.age)]] : key === 'ma' ? [['Upkeep of towns', -towns(c) * .035], ['Arms and repairs', -Math.max(0, c.s.army - 4) * .02 * OUT(c.age)], ['Hulls and repairs', -c.s.fleet / 12 * .02 * OUT(c.age)]] : [];
+const upkeep = (c, key) => key === 'cr' ? [['Upkeep of towns', -towns(c) * .07], ['Pay for armies', -Math.max(0, c.s.army - 4) * .05 * OUT(c.age)], ['Pay for crews', -c.s.fleet / 12 * .05 * OUT(c.age)]] : key === 'ma' ? [['Upkeep of towns', -towns(c) * .018], ['Arms and repairs', -Math.max(0, c.s.army - 4) * .02 * OUT(c.age)], ['Hulls and repairs', -c.s.fleet / 12 * .02 * OUT(c.age)]] : [];
 // The wider a realm for its age, the more of its yield goes into roads, clerks and garrisons: a sixth at a comfortable size, never more than 60%.
 const girth = c => Math.min(.6, .17 * (c.s.tiles / (14 + c.age * 13)) ** 1.25), RUN = ['fo', 'ma', 'cr', 'en', 'ex'], WIDE = [...RUN, 'inf', 'sci'];
 // Peoples pay more for the same wall when there are more hands between the order and the mason.
@@ -598,7 +598,8 @@ function second(W) {
 // One second in the life of a people.
 function life(W, c) {
   const beat = Math.floor(W.n / 4);
-  const cap = store(c); let spare = 0; for (const k in c.r) { const full = k === 'ae' ? 160 + c.age * 20 : cap, was = c.r[k]; if (c.rate[k] < 0 || c.r[k] < full) c.r[k] = Math.max(0, Math.min(Math.max(full, c.r[k]), c.r[k] + c.rate[k])); if (c.rate[k] > 0 && RUN.includes(k)) spare += c.rate[k] - Math.max(0, c.r[k] - was); }
+  const cap = store(c); let spare = 0; for (const k in c.r) { const full = k === 'ae' ? 160 + c.age * 20 : k === 'inf' ? ip(c, 160) : cap, was = c.r[k]; if (c.rate[k] < 0 || c.r[k] < full) c.r[k] = Math.max(0, Math.min(Math.max(full, c.r[k]), c.r[k] + c.rate[k])); if (k === 'inf' && c.r.inf >= full) for (const d of W.civs) if (met(W, c.i, d.i) && W.st[c.i][d.i] !== WAR) W.op[d.i][c.i] = Math.min(100, W.op[d.i][c.i] + .008); // a good name nobody is spending wins friends slowly
+    if (c.rate[k] > 0 && RUN.includes(k)) spare += c.rate[k] - Math.max(0, c.r[k] - was); }
   surplus(W, c, spare / COST(c.age));
   const room = c.r.fo <= 0 && c.rate.fo < 0 ? -.012 : .012 * (1 + mod(c, 'grow')) * Math.max(-1, 1 - c.pop / c.s.cap);
   c.pop = Math.max(3, c.pop * (1 + room));
@@ -988,7 +989,7 @@ function settle(W, F, l) {
 // How well a form of government suits what a people believes.
 const creed = (c, g) => ((x, y) => c.et[1] * x + c.et[3] * y)(...[[0, 0], [.6, 0], [.2, 1], [-.8, -.3], [.8, 0], [-1, 0], [.5, -.3], [.1, -1], [.4, -.5]][g]) / 40 + GOVTS[g].age * .15 + Math.random() * 1.2;
 function statecraft(W, c) {
-  const act = (n, ...a) => cmd(W, c.i, n, a), war = atWar(W, c); if (c.ai) c.sp = c.sb < 45 ? 1 : war ? 2 : 0; const inf = c.r.inf / (1 + c.age * .3);
+  const act = (n, ...a) => cmd(W, c.i, n, a), war = atWar(W, c); if (c.ai) c.sp = Math.min(c.r.fo, c.r.ma, c.r.cr) < store(c) * .15 ? 3 : c.sb < 45 ? 1 : war ? 2 : 0; const inf = c.r.inf / (1 + c.age * .3);
   if (c.doc === null || c.ax >= DOC_COST[c.dl]) act('doctrine', c.doc ?? c.f * 5 % DOCTRINE.length);
   if (inf > 35 && Math.random() < .25) { const s = [0, 1, 2].find(s => c.min[s] === null); if (s !== undefined) act('minister', pick(MINISTERS.map((m, i) => i).filter(i => MINISTERS[i].seat === s))); }
   if (inf > 110 && Math.random() < .05) { const l = GOVTS.map((_, i) => i).filter(i => GOVTS[i].age <= c.age && GOVTS[i].age > GOVTS[c.gv].age && i !== 4 || (i === 4 && warlike(c) > 1.3 && c.age > 2)); if (l.length) act('govern', l.sort((a, b) => creed(c, b) - creed(c, a))[0]); }
@@ -1064,7 +1065,7 @@ function think(W, c) {
   if (canAge(c)) act('age');
   if (!c.fo) { const l = Object.keys(FOCUS).filter(f => canFocus(c, f)); if (l.length) act('focus', clever() ? l.sort((a, b) => appeal(c, FOCUS[b].fx) - appeal(c, FOCUS[a].fx))[0] : pick(l)); }
   if (!c.wo && !foes.length && Math.random() < .03 + L.wit * .05) { const l = WONDERS.map((_, k) => k).filter(k => k > 10 && !canWonder(W, c, k)); if (l.length && has(c, wonderCost(l[0]))) act('wonder', pick(l)); }
-  const worlds = [...q.at.keys()]; let hands = L.hand;
+  const worlds = [...q.at.keys()], big = c.wo ? c.wo.k : c.age > 7 ? [c.age, c.age - 1].find(k => (WONDERS[k].gate || WONDERS[k].win) && !canWonder(W, c, k)) : undefined; let hands = big !== undefined && (WONDERS[big].gate || WONDERS[big].win) && !c.wo?.paid && !has(c, wonderCost(big)) ? 0 : L.hand; // what the next age hangs on is saved up for
   for (const p of shuffle(worlds).sort((a, b) => (b === c.home) - (a === c.home)).slice(0, 4)) while (hands > 0 && develop(W, c, p)) hands--;
   if (!c.wo) {
     const k = [c.age, c.age - 1, c.age - 2].find(k => k >= 0 && !canWonder(W, c, k)), gate = k !== undefined && WONDERS[k].shared; // gates matter more than any war
@@ -1101,7 +1102,7 @@ function callFriends(W, c, d) {
   for (const e of W.civs) {
     if (e === c || e === d || e.dead || e.lord !== null || W.st[c.i][e.i] < PACT || W.st[e.i][d.i] !== PEACE) continue;
     if (e.ai) { if (!atWar(W, e) && W.truce[e.i][d.i] <= W.t && !treaty(W, e.i, d.i, 'nap') && covets(W, e, d) > -.6 * L.gang - .1 && Math.random() < L.wit) setWar(W, e.i, d.i); }
-    else if (e.offers.length < 3) e.offers.push({ f: c.i, k: 'deal', g: [['res', 'cr', Math.max(1, Math.floor(c.r.cr * .3))]], w: [['war', d.i]], till: W.t + 90 });
+    else if (e.offers.length < 3 && !legal(W, e, c, ['war', d.i])) e.offers.push({ f: c.i, k: 'deal', g: [['res', 'cr', Math.max(1, Math.floor(c.r.cr * .3))]], w: [['war', d.i]], till: W.t + 90 });
   }
 }
 function marshal(W, c, act) {
@@ -1172,7 +1173,7 @@ function calming(W, c) {
   for (const s of [0, 1, 2]) { const now = c.min[s] === null ? 0 : stab(MINISTERS[c.min[s]].fx), k = MINISTERS.map((_, i) => i).filter(i => MINISTERS[i].seat === s).sort((a, b) => stab(MINISTERS[b].fx) - stab(MINISTERS[a].fx))[0]; add(`Appoint ${MINISTERS[k].n}, ${MINISTERS[k].t.toLowerCase()}`, stab(MINISTERS[k].fx) - now, inf(35), ['minister', k], ['realm', 'gov']); }
   POLICIES.forEach((P, k) => { const now = stab(P.o[c.pol[k]][1]), x = P.o.map((_, i) => i).filter(i => !(P.o[i][3] > c.cnt[7])).sort((a, b) => stab(P.o[b][1]) - stab(P.o[a][1]))[0]; add(`${P.n}: ${P.o[x][0].toLowerCase()}`, stab(P.o[x][1]) - now, inf(25), ['policy', k, x], ['realm', 'gov'], c.ws < P.o[x][2] ? `Needs ${P.o[x][2]} war support` : null); });
   { const g = GOVTS.map((_, i) => i).filter(i => GOVTS[i].age <= c.age).sort((a, b) => GOVTS[b].stab - GOVTS[a].stab)[0], d = GOVTS[g].stab - GOVTS[c.gv].stab; add(`Become a ${GOVTS[g].n.toLowerCase()}, 20 lower at first`, d, inf(60), ['govern', g], ['realm', 'gov'], c.sb < 45 ? 'The change itself would bring you down' : null); }
-  { const D = DECISIONS[2]; add(D.n, D.stab, inf(D.c), ['decide', 2], ['realm', 'decide'], c.cd[2] > W.t ? `Again in ${Math.ceil(c.cd[2] - W.t)} s` : null, `+${D.stab} now${goal < COUP && c.sb >= COUP ? `, ${driftTo(clamp(c.sb + D.stab, 0, 100), goal, COUP, .015) - driftTo(c.sb, goal, COUP, .015)} s more` : ''}`); }
+  { const D = DECISIONS[2], up = Math.round(Math.min(100 - c.sb, D.stab)); add(D.n, up * .5, inf(D.c), ['decide', 2], ['realm', 'decide'], c.cd[2] > W.t ? `Again in ${Math.ceil(c.cd[2] - W.t)} s` : null, `+${up} now${goal < COUP && c.sb >= COUP ? `, ${driftTo(clamp(c.sb + D.stab, 0, 100), goal, COUP, .015) - driftTo(c.sb, goal, COUP, .015)} s more` : ''}`); }
   { const f = Object.keys(FOCUS).filter(f => stab(FOCUS[f].fx) > 0 && canFocus(c, f)).sort((a, b) => stab(FOCUS[b].fx) - stab(FOCUS[a].fx))[0]; if (f && c.fo !== f) add(`Focus: ${FOCUS[f].n}`, stab(FOCUS[f].fx), null, ['focus', f], ['focus'], c.fo ? `Would drop the work on ${FOCUS[c.fo].n}` : null); }
   { const has_ = Math.min(18, Math.round(c.s.b.temple / Math.max(4, c.s.tiles) * 200)), d = Math.min(18, Math.round((c.s.b.temple + 1) / Math.max(4, c.s.tiles) * 200)) - has_, l = d > 0 ? ownLand(W, c).find(x => !x[2].b) : null; if (d > 0) add(`Build a ${BUILD.temple.n[era(c.age)].toLowerCase()}`, d, buildCost(c, 'temple'), l && ['queue', l[0], l[1], 'temple'], ['build'], l ? null : 'No free ground'); }
   if (c.ww > 2) for (const d of W.civs) if (!d.dead && W.st[c.i][d.i] === WAR) { const now = Math.min(40, Math.round(c.ww)), yes = !d.ai || regard(W, d.i, c.i, 'peace') > 0; add(`Offer ${d.n} peace`, now - Math.min(40, Math.round(c.ww * .5)), null, ['offer', d.i, 'peace'], ['nations', 'n' + d.i], yes ? null : 'They would refuse today'); }
@@ -1255,7 +1256,7 @@ const outlook = (W, c) => asked(W, c, 'o', () => {
   if (!c.fo) { const f = bestFocus(c); if (f) put('idle', 1, 'Your people have no focus.', null, [], [{ x: FOCUS[f].n, gain: fxText(FOCUS[f].fx || {}) || 'A gift', act: ['focus', f], open: ['focus'], no: null }], { what: 'focus' }); }
   { const free_ = builders(c) - q.jobs; if (free_ > 0 && !c.wq.length && !(c.gov.length && c.gov.includes(c.home))) { const b = bestWork(W, c); if (b) put('idle', free_ > 1 ? 1 : 0, `${free_} of ${builders(c)} builders have nothing to do.`, null, [], [{ x: workName(W, c, b[0], b[1], b[2]), gain: b[3][0].toUpperCase() + b[3].slice(1), cost: jobOf(W, c, b[0], b[1], b[2]).cost, act: ['queue', b[0], b[1], b[2]], open: ['build'], no: null }], { what: 'builders', p: b[0], i: b[1] }); } }
   if (atWar(W, c)) { const l = spirit(W, c), goal = settling(l), low = 25; if (goal < low && c.ws < 60) { const t = driftTo(c.ws, goal, low, .012), fix = [], raw = sum(l.map(x => x[1])), D = DECISIONS[3], lift = x => `Heads for ${Math.round(clamp(raw + x, 0, 100))}% instead of ${Math.round(goal)}%`;
-      fix.push({ x: D.n, v: 3, gain: `+${D.ws} now`, cost: { inf: ip(c, D.c) }, act: ['decide', 3], open: ['realm', 'decide'], no: c.cd[3] > W.t ? `Again in ${Math.ceil(c.cd[3] - W.t)} s` : costing(c, { inf: ip(c, D.c) }) });
+      fix.push({ x: D.n, v: 3, gain: `+${Math.round(Math.min(100 - c.ws, D.ws))} now`, cost: { inf: ip(c, D.c) }, act: ['decide', 3], open: ['realm', 'decide'], no: c.cd[3] > W.t ? `Again in ${Math.ceil(c.cd[3] - W.t)} s` : costing(c, { inf: ip(c, D.c) }) });
       for (const s of [0, 1, 2]) { const v = k => k === null ? 0 : MINISTERS[k].fx.ws || 0, k = MINISTERS.map((_, i) => i).filter(i => MINISTERS[i].seat === s).sort((a, b) => v(b) - v(a))[0], d = v(k) - v(c.min[s]); if (d > 0) fix.push({ x: `Appoint ${MINISTERS[k].n}, ${MINISTERS[k].t.toLowerCase()}`, v: 2 + d / 100, gain: lift(d), cost: { inf: ip(c, 35) }, act: ['minister', k], open: ['realm', 'gov'], no: costing(c, { inf: ip(c, 35) }) }); }
       for (const d of W.civs) if (!d.dead && W.st[c.i][d.i] === WAR) fix.push({ x: `Offer ${d.n} peace`, v: 4, gain: lift(Math.round(c.ww * 1.2) - Math.round(c.ww * .6)), act: ['offer', d.i, 'peace'], open: ['nations', 'n' + d.i], no: !d.ai || regard(W, d.i, c.i, 'peace') > 0 ? null : 'They would refuse today' });
       put('weary', t < 60 ? 2 : 1, `War support ${c.ws < low ? 'is' : 'is falling'} ${c.ws < low ? '' : `from ${Math.round(c.ws)}% `}to ${Math.round(c.ws < low ? c.ws : goal)}%. Below ${low}% the realm gives up sooner, and armies fight worse at every step down.`, t, worst(breakdown(W, c, 'ws')), few(fix), { from: Math.round(c.ws), to: Math.round(goal), line: low }); } }
@@ -1296,6 +1297,6 @@ function styleOf(f) {
 }
 
 if (typeof module !== 'undefined') {
-  Object.assign(globalThis, { stir, fleetPower, clashing, placeName, jobOf, borders, leading, DIFFS, level, covets, cmd, harm, WILD, NATIVE, MAXLVL, rnd, pick, sum, shuffle, COST, OUT, mod, clamp, force, sphere, recalc, census, msg, tell, boom, flip, hurt, hostile, give, has, pay, scale, limit, armyPower, atWar, whole, fail, ip, near, lanePath, sail, WAR, PEACE, PACT, ALLY, leader, trait, strength, backing, line, slots, mine, met, might, regard, warlike, atWar, broken, commander, drillUp, setWar, setPeace, orbitClear, landPath });
+  Object.assign(globalThis, { lessons, stir, fleetPower, clashing, placeName, jobOf, borders, leading, DIFFS, level, covets, cmd, harm, WILD, NATIVE, MAXLVL, rnd, pick, sum, shuffle, COST, OUT, mod, clamp, force, sphere, recalc, census, msg, tell, boom, flip, hurt, hostile, give, has, pay, scale, limit, armyPower, atWar, whole, fail, ip, near, lanePath, sail, WAR, PEACE, PACT, ALLY, leader, trait, strength, backing, line, slots, mine, met, might, regard, warlike, atWar, broken, commander, drillUp, setWar, setPeace, orbitClear, landPath });
   module.exports = { girth, SURPLUS, spyRisk, marchTime, flightTime, outlook, nextUp, styleOf, placeName, jobOf, QUEUE, DIFFS, breakdown, regions, touch, sight, seenTile, questAt, canCast, powersOf, sphere, newWorld, tick, cmd, CMDS, sum, census, recalc, armyPower, fleetValue, hostile, setWar, setPeace, landPath, orbitClear, garrison, OUT, COST, WAR, STEP, takeSeat, leaveSeat, force, strength, factors, supplyMap, fleetPower, limit, broken, spies, ip, slots, discover, tileYield, claimable, canWonder, canFocus, kardashev, builders, factors, garrison, line, regard, might, setPeace, PLANS, broken };
 }
