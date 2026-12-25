@@ -143,23 +143,33 @@ function staff(W, c, a, k) {
 // ---- Faces: m.face is the key of a painting (PAINTED in people.js), given once and kept for life, whoever they serve ----
 const WOMEN = 'Dara Edda Gwen Inez Kira Mina Orla Petra Tove Ursa Yara'.split(' '), MEN = 'Bram Cato Faro Hiro Leif Nils Rafe Zane'.split(' '), nameSuits = (n, sex) => !sex || !(sex === 'f' ? MEN : WOMEN).includes(n.split(' ')[0]);
 const staffOf = W => [...W.civs.flatMap(c => c.dead ? [] : c.cm.map(m => [m, c.i])), ...W.civs.flatMap(c => c.cell.map(x => [x.m, c.i])), ...W.grave.map(g => [g.m, g.o])];
-// The painting that fits best: seen nowhere among peoples who can meet, near in era, an officer before a ruler. A shared face is worse than one of another era.
+// How much a painting is already seen by people who can meet c. A shared face is worse than one of another era.
+const ageGap = (p, e) => Math.min(...p.e.map(k => Math.abs(k - e)));
+function seenFaces(W, c) { const n = {}, add = (k, o) => { if (k) n[k] = (n[k] || 0) + (o === c.i ? 900 : W.civs[o].who ? 400 : W.civs[o].home === c.home || c.age > 7 ? 100 : 8); }; for (const [m, o] of staffOf(W)) add(m.face, o); for (const d of W.civs) if (!d.dead && d.faces) add(d.faces[era(d.age)], d.i); return n; }
 function newFace(W, c, name) {
-  if (typeof PAINTED === 'undefined') return undefined; const e = era(c.age), n = {}; for (const [m, o] of staffOf(W)) if (m.face) n[m.face] = (n[m.face] || 0) + (o === c.i ? 900 : W.civs[o].who ? 400 : W.civs[o].home === c.home || c.age > 7 ? 100 : 8);
-  const cost = p => (n[p.k] || 0) + [0, 5, 20, 60][Math.min(...p.e.map(k => Math.abs(k - e)))] + (p.cmd ? 0 : 3) + Math.random(); return PAINTED.filter(p => p.p === undefined && (!name || nameSuits(name, p.sex))).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
+  if (typeof PAINTED === 'undefined') return undefined; const n = seenFaces(W, c), e = era(c.age), cost = p => (n[p.k] || 0) + [0, 5, 20, 60][ageGap(p, e)] + (p.cmd ? 0 : 3) + Math.random();
+  return PAINTED.filter(p => p.p === undefined && (!name || nameSuits(name, p.sex))).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
 }
-// Officers of worlds saved before faces were kept go on looking exactly as they did: the choice people.js made in that release, over the paintings of that release.
-// key, eras, sex, c: an officer, a number: painted for that people
-const FACES1 = 'cmdr-e0-01 0fc|cmdr-e0-02 0mc|cmdr-e1-01 1fc|cmdr-e1-02 1mc|cmdr-e2-01 2fc|cmdr-e2-02 2mc|cmdr-e3-01 3fc|cmdr-e3-02 3fc|early-clan-leader 0f|industrial-statesman 2m|leader-e0-02 0m|leader-e0-03 0f|leader-e0-04 0m|leader-e1-01 1f|leader-e1-02 1m|leader-e1-03 1m|leader-e1-04 1f|leader-e1-05 1f|leader-e1-06 1m|leader-e2-02 2m|leader-e2-03 2f|leader-e3-01 3f|leader-e3-02 3f|leader-e3-03 3-|orchard-director 23m 21|veyran-envoy 3f 4'.split('|').map(s => { const [k, x, p] = s.split(' '); return { k, e: x.match(/\d/g).map(Number), sex: x.includes('f') ? 'f' : x.includes('m') ? 'm' : '', cmd: x.endsWith('c'), p: p && +p }; });
+// Heads of state: c.faces = { era: key }, chosen when a people enters that era. Their own portrait first, then a ruler nobody else is using.
+function crownFace(W, c) {
+  const e = era(c.age); if (typeof PAINTED === 'undefined' || (c.faces ||= {})[e]) return; const n = seenFaces(W, c), taken = p => p.p !== undefined && W.civs.some(x => x.f === p.p), cost = p => (n[p.k] || 0) + [0, 30, 90, 200][ageGap(p, e)] + Math.random();
+  c.faces[e] = (PAINTED.find(p => p.p === c.f && p.e.includes(e) && (p.n || 1) <= W.art) || PAINTED.filter(p => !p.cmd && !taken(p)).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0][1]).k;
+}
+// Paintings come in sets (p.n, 1 when missing). Worlds saved before faces were kept go on looking exactly as they did: the choice people.js made in that release, over its set.
+const artSet = () => typeof PAINTED === 'undefined' ? 1 : Math.max(...PAINTED.map(p => p.n || 1));
 function oldFaces(W) {
-  const hash = s => { let h = 2166136261; for (const x of s) h = Math.imul(h ^ x.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return (h ^ h >>> 13) >>> 0; }, gap = (p, e) => Math.min(...p.e.map(k => Math.abs(k - e)));
-  const world = W.sys[0].n + W.sys.length, mine = W.civs.findIndex(c => c.who), boss = new Map(), taken = p => p.p && W.civs.some(c => c.f === p.p);
-  for (const d of [...W.civs].sort((a, b) => (b.i === mine) - (a.i === mine) || a.i - b.i)) { const e = era(d.age), used = p => [...boss.values()].filter(x => x === p).length; boss.set(d.i, FACES1.find(p => p.p === d.f && p.e.includes(e)) || FACES1.filter(p => !p.cmd && !taken(p)).sort((a, b) => used(a) - used(b) || gap(a, e) - gap(b, e) || hash(world + a.k) - hash(world + b.k))[0]); }
-  return (m, c) => { const near = g => FACES1.filter(p => !p.p && gap(p, era(c.age)) <= g).sort((a, b) => b.cmd - a.cmd), b = boss.get(c.i), l = [near(0), near(1)].map(l => l.filter(p => nameSuits(m.n, p.sex))).find(l => l.some(p => p !== b)) || near(0), s = m.no ?? hash(m.n + m.id), p = l[s % l.length]; return (p === b ? l[(s + 1) % l.length] : p).k; };
+  if (typeof PAINTED === 'undefined') return null; const FIRST = PAINTED.filter(p => (p.n || 1) === 1), hash = s => { let h = 2166136261; for (const x of s) h = Math.imul(h ^ x.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return (h ^ h >>> 13) >>> 0; }, gap = (p, e) => Math.min(...p.e.map(k => Math.abs(k - e)));
+  const world = W.sys[0].n + W.sys.length, mine = W.civs.findIndex(c => c.who), boss = new Map(), taken = p => p.p !== undefined && W.civs.some(c => c.f === p.p);
+  for (const d of [...W.civs].sort((a, b) => (b.i === mine) - (a.i === mine) || a.i - b.i)) { const e = era(d.age), used = p => [...boss.values()].filter(x => x === p).length; boss.set(d.i, FIRST.find(p => p.p === d.f && p.e.includes(e)) || FIRST.filter(p => !p.cmd && !taken(p)).sort((a, b) => used(a) - used(b) || gap(a, e) - gap(b, e) || hash(world + a.k) - hash(world + b.k))[0]); }
+  return { boss, of(m, c) { const near = g => FIRST.filter(p => p.p === undefined && gap(p, era(c.age)) <= g).sort((a, b) => !!b.cmd - !!a.cmd), b = boss.get(c.i), l = [near(0), near(1)].map(l => l.filter(p => nameSuits(m.n, p.sex))).find(l => l.some(p => p !== b)) || near(0), s = m.no ?? hash(m.n + m.id), p = l[s % l.length]; return (p === b ? l[(s + 1) % l.length] : p).k; } };
 }
 // What a commander has lived through, oldest first: k is win, lose, wound (x: place in SCARS), taken, back, title (x), turned, freed, meet, take (x: the capital). f: the other people. x of win and lose: their commander.
 const LOG = 12;
 function chron(W, m, k, d = {}) { const l = m.log ||= []; l.push({ t: Math.round(W.t), k, ...d }); if (l.length > LOG) l.splice(l.findIndex(x => !['title', 'take'].includes(x.k)), 1); }
+
+// Two opposite traits in one person: when the attack bonus of the hot one counts, and when it does not. See WAYS in data.js.
+const bent = m => m && m.tr.includes(0) ? [1, 8].find(k => m.tr.includes(k)) : undefined, traitNote = m => WAYS[bent(m)] || '';
+const zeal = (W, a, m) => { const k = bent(m); return k === undefined ? 0 : (k === 1 ? a.up : a.pl && (W.civs[a.o].plan[a.p]?.pr || 0) >= .1) ? .1 : -.1; };
 
 // ---- Milestones: W.mile = [{ k, t, c, x, n? }], each once for a player's people, and once for the world where the whole world hears of it ----
 // Of one people: age (n: which), war, battle, ground (first land taken by force), colony, wonder, contact (n: 0 neighbours, 1 another star), capital, league. Of the world: atom, nuke, crisis, saved or lost (how a crisis ended), loom (n: stage).
@@ -178,7 +188,7 @@ const SAY = {
 const named = m => m.n + (m.ti ? ` “${m.ti}”` : ''), scar = m => { const l = SCARS.map((_, i) => i).filter(i => !(m.sc || []).includes(i)); if (l.length) m.sc = [...(m.sc || []), pick(l)]; return m.sc?.at(-1); }, grudge = (m, o, n = 1) => { m.vs = { ...m.vs, [o]: Math.max(0, (m.vs?.[o] || 0) + n) }; };
 const hates = (m, o) => m && m.vs ? Math.min(3, m.vs[o] || 0) : 0;
 const say = (W, m, from, to, k, at) => msg(W, W.civs[to], `${named(m)}: “${pick(SAY[k])}”`, 'foe', { ...at, m: m.id, f: from });
-function greet(W, a, b) { if (!b) return; const n = leader(W.civs[b.o], 'p', a.p); if (n && hates(n, a.o) && !(n.sp > W.t)) { n.sp = W.t + 150; chron(W, n, 'meet', { p: a.p, i: a.at, f: a.o }); say(W, n, b.o, a.o, 'meet', { p: a.p, i: a.at }); } }
+function greet(W, a, b) { if (!b) return; const n = leader(W.civs[b.o], 'p', a.p); if (n && hates(n, a.o) && !(n.sp > W.t)) { n.sp = W.t + 150; if (!(n.log || []).slice(-3).some(x => x.k === 'meet' && x.f === a.o)) chron(W, n, 'meet', { p: a.p, i: a.at, f: a.o }); say(W, n, b.o, a.o, 'meet', { p: a.p, i: a.at }); } }
 // One side has just lost an army, or seen it run.
 function clash(W, loser, winner, p, i, dead) {
   const L = W.civs[loser], V = W.civs[winner], ml = leader(L, 'p', p), mw = leader(V, 'p', p); if (!V || !L || V.dead || L.dead) return;
@@ -365,7 +375,7 @@ function tides(W) {
 function campaign(W, c) { c.cp = Math.min(10, (c.cp || 0) + .035 + .015 * Math.max(0, ...c.cm.map(m => m.lv)) + .02 * (c.s.b.barracks ? 1 : 0)); c.bad = Math.max(0, Math.min(100, c.bad) - (.03 + (atWar(W, c) ? 0 : .05))); fallout(W, c); }
 // Off the line, close to home: replacements come up, wounds close, and spades come out.
 function quarters(W, a, c, t) {
-  if (a.f) return; if (a.ta !== undefined) { delete a.ta; delete a.tw; delete a.tb; delete a.sd; delete a.lk; } delete a.by;
+  if (a.f) return; if (a.ta !== undefined) { delete a.ta; delete a.ez; delete a.up; delete a.tw; delete a.tb; delete a.sd; delete a.lk; } delete a.by;
   const own = t.o === a.o || (t.o >= 0 && W.st[a.o][t.o] >= PACT); if (!a.path.length && own) a.en = Math.min(1, (a.en || 0) + .008 * (1 + 1.5 * backing(a, DIGGERS)) * (c.plan[a.p]?.m === 'depth' ? 1.6 : 1));
   const heal = champ(a, 'heal'); if (!a.full) a.full = [...a.u]; if (a.path.length || t.o !== a.o || a.su < .75) { if (heal) a.u = a.u.map((n, k) => Math.min(Math.max(n, a.full[k]), n + a.full[k] * heal * .5)); return; }
   const A = COST(c.age) * .8; let men = 0; for (let k = 0; k < a.u.length; k++) { const gap = a.full[k] - a.u[k]; if (gap <= .001) continue; const free = Math.min(gap, a.full[k] * heal), n = Math.min(gap - free, a.full[k] * .02, c.mp); a.u[k] += free; if (n <= 0) continue; let ok = 1; for (const r in UNITS[k].c) if (c.r[r] < UNITS[k].c[r] * n * A * 4) ok = 0; if (!ok) continue; for (const r in UNITS[k].c) c.r[r] -= UNITS[k].c[r] * n * A; a.u[k] += n; c.mp -= n; men += n; }
@@ -378,6 +388,7 @@ function quartermaster(W, c, act) {
   const wit = c.ai ? DIFFS[W.diff].wit : .7;
   for (const a of W.armies) if (a.o === c.i && a.f && Math.random() < wit) { // officers who can read a battle answer the tactic they see
     const foes = enemiesAt(W, a), foe = foes[0], t = W.sys[a.p].tiles[a.at]; if (!foe || foe.ta === undefined) continue;
+    if (a.ez < 0 && a.or < .8 && !(a.p === c.home && a.at === c.cap)) { const s = W.sys[a.p], to = sphere(s.f).nb[a.at].find(j => s.tiles[j].o === c.i && !W.armies.some(b => b.p === a.p && b.at === j && hostile(W, b.o, a.o))); if (to !== undefined && act('move', a.id, to) === null) continue; } // no point in dying here
     if (c.cp >= 2 && a.or < .45 && armyPower(W, a) < sum(foes.map(b => armyPower(W, b))) * .45 && !(a.p === c.home && a.at === c.cap) && act('staff', a.id, 'smoke') === null) continue;
     const l = TACTICS.map((_, k) => k).filter(k => TACTICS[k].beats.includes(foe.ta) && k !== 9 && !cannot(W, a, k, t)).sort((x, y) => TACTICS[y].give / TACTICS[y].take - TACTICS[x].give / TACTICS[x].take); if (l.length && a.ta !== l[0]) act('tactic', a.id, l[0]); else if (!l.length && a.s >= 0) act('tactic', a.id, null);
   }
@@ -437,6 +448,7 @@ const WARS = {
   equip(W, c, g, s, o) { whole(g, 3); whole(s, 3); whole(o, GEAR[s].o.length); if (c.gr[g][s] === o) fail('Already issued'); if (c.age < (GEAR[s].o[o].age || 0)) fail('Not available yet'); const n = sum(W.armies.filter(a => a.o === c.i).map(a => kinds(a.u)[g])); if (!pay(c, scale({ ma: 6 + n * 1.2 }, COST(c.age)))) fail('Not enough materials'); c.gr[g][s] = o; },
   tactic(W, c, id, k) { const a = mine(W.armies, c, id); if (k === null) { delete a.s; return; } whole(k, TACTICS.length); const no = cannot(W, a, k, W.sys[a.p].tiles[a.at]); if (no && a.f) fail(no); a.s = k; if (a.f && !(a.lk > W.t)) { a.ta = k; a.lk = W.t + 3; } },
   staff(W, c, id, k) { staff(W, c, mine(W.armies, c, id), k); },
+  disband(W, c, id) { const a = mine(W.armies, c, id); if (a.f) fail('Not in battle'); if (W.sys[a.p].tiles[a.at].o !== c.i) fail('Only on your own land'); c.mp += line(a.u); W.armies = W.armies.filter(b => b !== a); }, // the soldiers go home, and can be called again
   title(W, c, id, n) { mine(W.armies, c, id).n = String(n).replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 26) || 'Nameless'; },
   captive(W, c, id, k) { captive(W, c, id, k); },
   deal(W, c, d, g, w) { whole(d, W.civs.length); if (!met(W, c.i, d)) fail('Not met'); if (c.lord !== null && c.lord !== d) fail('Your lord speaks for you'); bargain(W, c, W.civs[d], g, w); },
@@ -460,7 +472,8 @@ function enlistWorld(W) {
   W.diff = level(W.diff); W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null; pastMiles(W);
   for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; c.wq ||= []; c.ox ||= 0; c.rd ??= null; for (const m of c.cm) m.no ??= c.i + (c.nc = (c.nc || 0) + 1); for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
   for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c);
-  if (staffOf(W).some(([m]) => !m.face)) { const of = oldFaces(W); for (const [m, o] of staffOf(W)) m.face ??= of(m, W.civs[W.civs[o].cell.find(x => x.m === m)?.f ?? o]); }
+  W.art ||= 1; const old = W.civs.some(c => !c.faces) && oldFaces(W); if (old) for (const c of W.civs) c.faces ??= { [era(c.age)]: old.boss.get(c.i).k };
+  if (old) for (const [m, o] of staffOf(W)) m.face ??= old.of(m, W.civs[W.civs[o].cell.find(x => x.m === m)?.f ?? o]);
   for (const [m] of staffOf(W)) if (m.pick && m.pick.some(x => m.tr.some(y => clashing(x, y)))) m.pick = lessons(m); return W;
 }
-if (typeof module !== 'undefined') module.exports = { staffOf, newFace, oldFaces, nameSuits, chron, mile, SCARS, pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
+if (typeof module !== 'undefined') module.exports = { captive, danger, bent, traitNote, zeal, staffOf, artSet, crownFace, newFace, oldFaces, nameSuits, chron, mile, SCARS, pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };

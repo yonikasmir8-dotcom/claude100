@@ -31,9 +31,10 @@ function deal(W, c, age) {
 }
 function redeal(W, c) { c.deck.forEach((h, age) => { c.deck[age] = h.filter(([t]) => c.tech.includes(t) || !shutOut(c, TECH[t].p)); deal(W, c, age); }); if (c.res && !c.deck.some(h => h.some(x => x[0] === c.res))) c.res = null; }
 const cardOf = (c, t) => { const h = c.deck[TECH[t].age]; return h && h.find(x => x[0] === t); };
-// What neighbours already know is easier to learn: 4% off for each people you have met that has it, six at most. Alone on a world, everything takes 30% longer.
-const spread = (W, c, t) => { let n = 0; for (const d of W.civs) if (d !== c && n < 6 && d.tech.includes(t) && met(W, c.i, d.i)) n++; return n; };
-const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1) * (1 - .04 * spread(W, c, t)) * (W.civs.some(d => met(W, c.i, d.i)) ? 1 : 1.3);
+const SPREAD = 6;
+// What neighbours already know is easier to learn: 7% off for each people you have met that has it, six at most. Alone on a world, everything takes 30% longer.
+const spread = (W, c, t) => { let n = 0; for (const d of W.civs) if (d !== c && n < SPREAD && d.tech.includes(t) && met(W, c.i, d.i)) n++; return n; };
+const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1) * (1 - .07 * spread(W, c, t)) * (W.civs.some(d => met(W, c.i, d.i)) ? 1 : 1.3);
 function learn(W, c, t) {
   if (c.tech.includes(t)) return; const card = cardOf(c, t); c.tech.push(t); delete c.pr[t]; if (c.res === t) c.res = null;
   if (card && card[1] && !perk(c, card[1])) { c.pk.push(card[1]); msg(W, c, `Rare discovery: ${PERKS[card[1]][0]}. ${PERKS[card[1]][1]}`, 'good'); }
@@ -214,17 +215,29 @@ function court(W, c, x) {
 // ---- The end of the quiet: one of the great crises, once somebody reaches the Stellar Age ----
 function crisis(W) {
   const K = W.cris, top = Math.max(...W.civs.filter(c => !c.dead).map(c => c.age));
-  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length), X = CRISES[i]; W.cris = { i, t: W.t }; if (X.cure) { W.cris.b = cureOf(W); W.cris.q = Math.max(X.cure[1], Math.round(W.cris.b * .2)); } for (const c of W.civs) recalc(W, c); const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * (X.k ?? .7) * DIFFS[W.diff].rough; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const far = p => Math.hypot(W.sys[p].x, W.sys[p].y), rim = X.from === 'homes' ? W.civs.filter(c => !c.dead).map(c => c.home) : W.sys.map((s, p) => p).sort((a, b) => X.from === 'core' ? far(a) - far(b) : far(b) - far(a)); for (let k = 0; k < (X.cure ? 0 : X.packs ?? 6); k++) { const s = X.packs > 6 ? [0, 0, 0, 0, 0, 0] : [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
+  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length), X = CRISES[i]; W.cris = { i, t: W.t }; mile(W, null, 'crisis', X.n); if (X.cure) { W.cris.b = cureOf(W); W.cris.q = Math.max(X.cure[1], Math.round(W.cris.b * .2)); } for (const c of W.civs) recalc(W, c); const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * (X.k ?? .7) * DIFFS[W.diff].rough; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const far = p => Math.hypot(W.sys[p].x, W.sys[p].y), rim = X.from === 'homes' ? W.civs.filter(c => !c.dead).map(c => c.home) : W.sys.map((s, p) => p).sort((a, b) => X.from === 'core' ? far(a) - far(b) : far(b) - far(a)); for (let k = 0; k < (X.cure ? 0 : X.packs ?? 6); k++) { const s = X.packs > 6 ? [0, 0, 0, 0, 0, 0] : [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
   if (K.over || W.t % 5) return; const l = W.fleets.filter(f => f.cz), X = CRISES[K.i];
   if (X.cure) {
-    const won_ = cureOf(W) - (K.b || 0) >= K.q; if (won_ || W.t - K.t > 900) { K.over = 1; tell(W, won_ ? `${X.n}: it is over, and it took all of you.` : `${X.n}: it has passed. It took what it came for.`, won_ ? 'good' : 'bad'); for (const c of W.civs) if (!c.dead) { if (won_) { c.r.inf += 60; relic(W, c); } else { c.sb = Math.max(5, c.sb - 20); c.pop *= .85; } recalc(W, c); } return; }
+    const won_ = cureOf(W) - (K.b || 0) >= K.q; if (won_ || W.t - K.t > 900) { K.over = 1; mile(W, null, won_ ? 'saved' : 'lost', X.n); tell(W, won_ ? `${X.n}: it is over, and it took all of you.` : `${X.n}: it has passed. It took what it came for.`, won_ ? 'good' : 'bad'); for (const c of W.civs) if (!c.dead) { if (won_) { c.r.inf += 60; relic(W, c); } else { c.sb = Math.max(5, c.sb - 20); c.pop *= .85; } recalc(W, c); } return; }
     for (const c of W.civs) if (!c.dead && Math.random() < .5) { const l = []; W.sys[c.home].tiles.forEach((t, i) => { if (t.o === c.i) l.push(i); }); if (l.length) touch(W, c.home, pick(l), X.el); } return;
   }
-  if (!l.length || W.t - K.t > 900) { K.over = 1; W.fleets = W.fleets.filter(f => !f.cz); tell(W, l.length ? `${CRISES[K.i].n}: it is over. Nobody is sure who won.` : `${CRISES[K.i].n}: it is over. You are all still here.`, 'good'); for (const c of W.civs) if (!c.dead) { c.r.inf += 60; relic(W, c); } return; }
+  if (!l.length || W.t - K.t > 900) { K.over = 1; mile(W, null, l.length ? 'lost' : 'saved', X.n); W.fleets = W.fleets.filter(f => !f.cz); tell(W, l.length ? `${CRISES[K.i].n}: it is over. Nobody is sure who won.` : `${CRISES[K.i].n}: it is over. You are all still here.`, 'good'); for (const c of W.civs) if (!c.dead) { c.r.inf += 60; relic(W, c); } return; }
   for (const f of l) {
     const s = W.sys[f.at]; if (f.g || f.f) continue; if (s.tiles.length && s.o >= 0) { const i = rnd(s.tiles.length); touch(W, f.at, i, CRISES[K.i].el); s.tiles[i].g *= .5; const t = s.tiles[i], c = W.civs[t.o]; if (t.l > 1) { if (Math.random() < .35) t.l--; } else if (c && Math.random() < .3 && !(c.home === f.at && c.cap === i)) { Object.assign(t, { o: WILD, b: null, j: null, l: 0, g: 0 }); msg(W, c, `${CRISES[K.i].n}: a territory on ${s.n} has gone silent.`, 'bad', { p: f.at, i }); } }
     if (!f.path.length && Math.random() < .15) { const d = near(W, f.at, 14), to = [...d.keys()].find(p => p !== f.at && W.sys[p].o >= 0); f.path = to === undefined ? [pick(s.links)] : lanePath(W, f.at, to).slice(0, 4); }
   }
+}
+// Asking the others for help against a crisis: whoever likes you, or fears it as much, does one thing about it at once.
+const helpers = (W, c) => W.civs.filter(d => d !== c && !d.dead && d.ai && met(W, c.i, d.i) && W.st[c.i][d.i] !== WAR && (W.op[d.i][c.i] > 5 || W.st[c.i][d.i] >= PACT || d.lord === c.i));
+const noAppeal = (W, c) => !crisisNow(W) ? 'There is no crisis' : (c.apl || 0) > W.t ? `They have heard you. Again in ${Math.ceil(c.apl - W.t)} s` : !helpers(W, c).length ? 'Nobody likes you well enough' : null;
+function appeal(W, c) {
+  const no = noAppeal(W, c); if (no) fail(no); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.apl = W.t + 120; const X = CRISES[W.cris.i], l = helpers(W, c), kind = X.cure && { school: 'school', temple: 'temple', bloom: 'grove' }[X.cure[0]]; let n = 0;
+  for (const d of l) {
+    if (X.cure) { const s = W.sys[d.home], i = (d.s.at.get(d.home) || []).find(i => s.tiles[i].o === d.i && !s.tiles[i].j && i !== d.cap && (!s.tiles[i].b || s.tiles[i].b === 'work')); if (i === undefined) continue; if (kind) { s.tiles[i].b = null; s.tiles[i].j = { k: 'b', b: kind, o: d.i, p: 0, d: 20 }; stir(W, d.home); } else s.tiles[i].ly = 1; n++; }
+    else { const f = W.fleets.filter(f => f.o === d.i && !f.f && !f.g).sort((a, b) => fleetPower(W, b) - fleetPower(W, a))[0], to = f && W.fleets.filter(x => x.cz).sort((a, b) => fleetPower(W, a) - fleetPower(W, b))[0]; if (to) { f.path = lanePath(W, f.at, to.at) || []; n++; } }
+    W.op[c.i][d.i] += 4;
+  }
+  tell(W, `${c.n} calls on all peoples to stand together. ${n ? `${n} answer${n > 1 ? '' : 's'}` : 'Nobody has anything to send'}.`, 'good');
 }
 // ---- More ways to win than war and the great work ----
 function endings(W) {
@@ -238,7 +251,7 @@ function endings(W) {
 // ---- One second in the life of a people ----
 function fate(W, c) {
   crossroads(W, c); if (c.xr && W.t > c.xr.till) { decideCross(W, c); msg(W, c, 'You waited, so your council chose for you.', 'info'); }
-  questing(W, c); if (c.oo && c.ai && W.t > 20) chooseOrigin(W, c, rnd(3)); if (c.age === 0 && !c.br.length && !c.bp) offerBranch(W, c);
+  questing(W, c); if (c.oo && c.ai && W.t > 20) chooseOrigin(W, c, rnd(3)); if (c.age === 0 && !c.br.length && !c.bp && (c.ai || W.t > 75)) offerBranch(W, c);
   if (Math.floor(W.n / 4) % 10 === 0) { c.fav.forEach((v, i) => { if (i !== c.pat || v < 0) c.fav[i] = v * .985; }); if (!atWar(W, c)) deed(W, c, 'peace', .4); if (c.s.ley) deed(W, c, 'ley', Math.min(1.5, c.s.ley * .2)); c.fav.forEach((v, i) => { if (v <= -40 && Math.random() < .12) { const l = []; W.sys[c.home].tiles.forEach((t, j) => { if (t.o === c.i) l.push(j); }); if (l.length) { const j = pick(l), G = GODS[W.gods[i]]; for (const k of around(W.sys[c.home].f, j, 1)) touch(W, c.home, k, G.ire); msg(W, c, `${G.n} has not forgiven you.`, 'bad', { p: c.home, i: j }); c.fav[i] += 4; } } }); }
   if (perk(c, 'alchemy') && c.r.ae > 120) { c.r.ae -= .5; give(c, { cr: 1, ma: 1 }, COST(c.age)); } if (perk(c, 'usury')) c.r.cr *= 1.0008; if (perk(c, 'glory')) c.ww = 0;
   if (perk(c, 'terra') && Math.random() < .03) { const l = W.sys[c.home].tiles.filter(t => t.o === c.i && (t.t === 7 || t.t === 3)); if (l.length) pick(l).t = 1; }
@@ -257,8 +270,8 @@ const FATES = {
   origin(W, c, k) { chooseOrigin(W, c, whole(k, 3)); }, branch(W, c, k) { takeBranch(W, c, whole(k, 3)); }, cross(W, c, k) { if (!c.xr) fail('Too late'); takeCross(W, c, whole(k, 4)); },
   quest(W, c, i, k) { advance(W, c, c.qs.find(q => q.i === i) || fail('That tale is over'), whole(k, 3)); }, abandon(W, c, i) { c.qs = c.qs.filter(q => q.i !== i); },
   cast(W, c, k, p, i) { if (!Object.hasOwn(POWERS, k)) fail('Bad value'); if (POWERS[k].tg) { whole(p, W.sys.length); whole(i, W.sys[p].tiles.length || 1); } const no = canCast(W, c, k, p, i); if (no) fail(no); cast(W, c, k, p, i); },
-  court(W, c, x) { court(W, c, x); },
+  court(W, c, x) { court(W, c, x); }, appeal(W, c) { appeal(W, c); },
   patron(W, c, g) { whole(g, W.gods.length); if (c.pat === g) fail('Already your patron'); if (c.pat !== null && !pay(c, { inf: ip(c, 50) })) fail('Not enough influence'); if (c.pat !== null) c.fav[c.pat] = Math.max(-100, c.fav[c.pat] - 40); c.pat = g; favour(W, c, g, 10); recalc(W, c); },
   worship(W, c, g) { whole(g, W.gods.length); if ((c.wsh || 0) > W.t) fail('The rites take time'); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.wsh = W.t + 20; favour(W, c, g, 14); },
 };
-if (typeof module !== 'undefined') module.exports = { weighted, omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, spread, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };
+if (typeof module !== 'undefined') module.exports = { helpers, noAppeal, weighted, omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, spread, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };
