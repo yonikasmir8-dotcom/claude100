@@ -42,9 +42,10 @@ function leaderOf(c) {
   return { id: `lead${c.i}`, n: `${l[s % l.length]} ${last[(s >>> 8) % last.length]}`, lead: 1, lv: 1, sc: [] };
 }
 function commanderArt(m, c) {
-  const boss = faceOf(c); if (m.lead) return [boss, 0]; const busy = new Set([...faces.values()].map(x => x.p)); // a commander should not look like any head of state, while there are faces enough
-  const s = seed_(m.n + m.id), e = eraOf(c), all = pool(e, () => true), own = all.filter(p => p.cmd), l = own.length > 3 ? own : all.filter(p => p.cmd || p.p === undefined), rest = f => f.filter(p => p !== boss), fits = f => f.filter(p => suits(m.n, p.sex)), fresh = PAINTED.filter(p => !busy.has(p) && p.p === undefined);
-  const n = [fits(fresh.filter(p => p.e.includes(e))), fresh.filter(p => p.e.includes(e)), fits(fresh), fresh, fits(rest(l)), rest(l), rest(all), all].find(x => x.length) || []; return [n[s % n.length] || boss, s >>> 9 & 1];
+  const boss = faceOf(c); if (m.lead) return [boss, 0];
+  // Heads of state are left out while there are faces enough; then the nearest eras lend theirs, so that a staff is not one man many times.
+  const s = seed_(m.n + m.id), e = eraOf(c), busy = new Set([...faces.values()].map(x => x.p)), all = PAINTED.filter(p => p !== boss && p.p === undefined), by = g => all.filter(p => Math.min(...p.e.map(k => Math.abs(k - e))) <= g), free = by(1).filter(p => !busy.has(p)), l = free.length > 3 ? free : by(0).length > 5 ? by(0) : by(1).length > 3 ? by(1) : all, fit = l.filter(p => suits(m.n, p.sex)), n = fit.length ? fit : l;
+  return [n[s % n.length] || boss, s >>> 9 & 1];
 }
 // Old wounds, engraved on small brass studs along the frame. Order as in SCARS (war.js).
 const WOUNDS = ['one eye lost', 'an iron jaw', 'half a hand', 'a burned face', 'a limp', 'a voice like gravel', 'a missing ear', 'a scar from brow to chin'];

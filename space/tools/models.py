@@ -781,37 +781,32 @@ def marvels():
     return H
 
 # ---------------- skylines ----------------
-def cities(): # a whole town in one small model, for the view from high above: streets, a ring of low roofs, a clear centre, one silhouette per era
+def cities(): # a town seen from high above: small pale houses strung along a few crooked streets, taller towards the middle, so the outline is never a circle
     C = {}
     for e in range(4):
-        m = C[f'city{e}'] = M(70 + e); r = m.r; pave = ('#a58d68', '#b3a184', '#a7a196', '#b4b6b4')[e]; road = ('#8f7650', '#cdbd9e', '#77736c', '#dfe2e0')[e]
-        m.cyl(0, .012, 0, 1.12, 1.06, .05, pave, 22, bev=0)
-        for k in range(3 if e else 1): m.box(0, .045, 0, .09, .012, 2.1, road, bev=0, rot=(0, k * 1.0472 + .3, 0))
-        if e: m.ring(0, .045, 0, .6, .045, road, n=26, m=4, flat=.2)
-        rows = ((.34, 5), (.62, 9), (.9, 13)) if e else ((.42, 5), (.8, 9))
-        for k, (d, n) in enumerate(rows):
-            for i in range(n):
-                a = (i + .5 * (k % 2)) / n * 6.2832 + r.uniform(-.07, .07); d2 = d + r.uniform(-.05, .05); x, z = math.cos(a) * d2, math.sin(a) * d2; w = r.uniform(.17, .23) * (1 if k else 1.1); q = 1 - k / 2.4; ry = -a
-                if e == 0: m.cyl(x, .11, z, w * .72, w * .68, .2, r.choice(('#dcc69c', '#cbb083')), 8, bev=0); m.cyl(x, .32, z, w * 1.0, 0, .26, r.choice(('#c9a35a', '#b48f4c')), 9, bev=0)
-                elif e == 1: h = r.uniform(.17, .26) + q * .1; m.box(x, h / 2, z, w, h, w * 1.35, r.choice(('#f2e8d0', '#e6d9bd', '#ddd2bf')), WALL, bev=0, rot=(0, ry, 0)); m.box(x, h + .075, z, w * 1.12, .15, w * 1.45, r.choice(('#b85a40', '#a84f38', '#c56a4b')), bev=0, top=(.08, .8), rot=(0, ry, 0))
-                elif e == 2:
-                    h = r.uniform(.2, .3) + q * r.uniform(.12, .4); m.box(x, h / 2, z, w, h, w * 1.2, r.choice(('#f4eee2', '#e8dfcf', '#dcd6cb')), WALL, bev=0, rot=(0, ry, 0))
-                    if k == 2: m.box(x, h + .05, z, w * 1.08, .1, w * 1.26, '#b9654c', bev=0, top=(.1, .8), rot=(0, ry, 0))
-                    else: m.box(x, h + .015, z, w * .84, .03, w * 1.02, '#a9a297', bev=0, rot=(0, ry, 0))
-                else:
-                    h = r.uniform(.2, .32) + q * r.uniform(.25, .7); c = r.choice(('#fbfaf5', '#e9eef0', '#cfe0e6'))
-                    if i % 2: m.box(x, h / 2, z, w * .95, h, w * .95, c, WALL, bev=0, top=(.7, .7), rot=(0, ry, 0))
-                    else: m.cyl(x, h / 2, z, w * .55, w * .42, h, c, 10, WALL, bev=0); m.dome(x, h, z, w * .42, '#bcd6df', .8, n=8)
-        if e == 0: m.box(0, .2, 0, .4, .34, .3, '#d6bf94', bev=0); m.box(0, .5, 0, .5, .3, .4, '#b08a48', bev=0, top=(.5, .06)); m.cyl(0, .85, 0, .012, .008, .5, WOOD, 5, bev=0)
+        m = C[f'city{e}'] = M(70 + e); r = m.r; pts = []; way = ((0, 1.25), (2.9, 1.1), (1.25, .62), (4.4, .55), (5.5, .8)) # streets: heading and reach; the long ones lie along x, the shore
+        for n in range((20, 30, 32, 28)[e] * 40):
+            if len(pts) >= (20, 30, 32, 28)[e]: break
+            a, l = r.choice(way); t = r.random() ** 1.25 * l; bend = a + .5 * math.sin(t * 2.6 + a); x, z = math.cos(bend) * t + r.gauss(0, .1), math.sin(bend) * t * .85 + r.gauss(0, .1)
+            if all((x - p[0]) ** 2 + (z - p[1]) ** 2 > .034 for p in pts): pts.append((x, z, bend))
+        for x, z, ry in pts:
+            d = math.hypot(x, z); q = max(0, 1 - d / .75) ** 1.5; w = r.uniform(.14, .19); ry = -ry + r.choice((0, 0, 1.57)); lamp = r.random() < .4
+            if e == 0: m.cyl(x, .05, z, w * .62, w * .6, .1, r.choice(('#dccba8', '#cbb48c')), 7, bev=0); m.cyl(x, .165, z, w * .85, 0, .14, r.choice(('#b79a62', '#a58952')), 7, bev=0)
+            elif e == 1: h = r.uniform(.09, .15) + q * .12; m.box(x, h / 2, z, w, h, w * 1.5, r.choice(('#efe7d6', '#e2d8c4', '#d8cebc')), bev=0, rot=(0, ry, 0)); m.box(x, h + .035, z, w * 1.1, .07, w * 1.58, r.choice(('#b08672', '#a57c68', '#ad957f')), bev=0, top=(.1, .85), rot=(0, ry, 0))
+            else:
+                h = r.uniform(.12, .2) + q * r.uniform(.2, .5 if e == 2 else .8); c = r.choice(('#f1ece1', '#e4ded2', '#d9d6cf') if e == 2 else ('#f8f7f2', '#e6ebed', '#d3e0e5')); m.box(x, h / 2, z, w, h, w * r.uniform(1, 1.5), c, WALL if h > .3 else NONE, bev=0, top=(1, 1) if e == 2 or h < .25 else (.75, .75), rot=(0, ry, 0))
+                if e == 2 and d > .45: m.box(x, h + .025, z, w * 1.06, .05, w * 1.3, r.choice(('#b59686', '#b3aa9c')), bev=0, top=(.15, .8), rot=(0, ry, 0))
+            if lamp: m.box(x + w * .75, .02, z + w * .4, .035, .03, .035, '#ffc070', GLOW, .95, bev=0)
+        if e == 0: m.box(0, .12, 0, .26, .2, .18, '#d6bf94', bev=0); m.box(0, .3, 0, .32, .18, .24, '#a58952', bev=0, top=(.5, .06))
         if e == 1:
-            for k in range(10): a = k / 10 * 6.2832; b = (k + .5) / 10 * 6.2832; m.cyl(math.cos(a) * 1.13, .17, math.sin(a) * 1.13, .075, .07, .34, '#d8cfbe', 8, bev=0); m.cyl(math.cos(a) * 1.13, .4, math.sin(a) * 1.13, .1, 0, .14, '#6f8196', 8, bev=0); m.box(math.cos(b) * 1.08, .11, math.sin(b) * 1.08, .05, .2, .62, '#cbc2b0', bev=0, rot=(0, -b, 0))
-            m.box(0, .3, 0, .24, .6, .5, '#f6eedb', WALL, bev=0); m.box(0, .7, 0, .28, .22, .54, '#6f8196', bev=0, top=(.08, 1)); m.box(0, .5, .3, .2, 1.0, .2, '#f6eedb', bev=0); m.cyl(0, 1.22, .3, .15, 0, .46, '#5f7690', 8, bev=0)
+            for a, l in way: m.cyl(math.cos(a) * l * 1.02, .13, math.sin(a) * l * .88, .05, .046, .26, '#d8cfbe', 8, bev=0); m.cyl(math.cos(a) * l * 1.02, .3, math.sin(a) * l * .88, .066, 0, .1, '#74818f', 8, bev=0)
+            m.box(0, .2, 0, .16, .4, .34, '#f4ecdc', WALL, bev=0); m.box(0, .47, 0, .18, .14, .36, '#7b8794', bev=0, top=(.08, 1)); m.box(0, .36, .2, .13, .72, .13, '#f4ecdc', bev=0); m.cyl(0, .88, .2, .1, 0, .32, '#6b7a8a', 8, bev=0)
         if e == 2:
-            m.box(0, .5, 0, .24, 1.0, .24, '#f6f0e4', WALL, bev=0); m.box(0, 1.15, 0, .17, .34, .17, '#efe7d8', WALL, bev=0); m.box(0, 1.42, 0, .1, .22, .1, '#e4dccc', bev=0); m.cyl(0, 1.68, 0, .02, .004, .34, '#cfd4d8', 5, bev=0)
-            m.cyl(-.3, .17, .36, .17, .17, .3, '#f4eee2', 14, bev=0); m.dome(-.3, .32, .36, .16, '#7fb0a2', 1, n=12)
+            for x, z, h in ((0, 0, 1.0), (.17, .1, .74), (-.16, .07, .62)): m.box(x, h * .36, z, .13, h * .72, .13, '#f4eee2', WALL, bev=0); m.box(x, h * .82, z, .085, h * .2, .085, '#ece4d6', bev=0); m.cyl(x, h, z, .03, 0, h * .2, '#cfd4d8', 6, bev=0)
+            m.cyl(-.3, .1, -.16, .11, .11, .2, '#f0eadd', 12, bev=0); m.dome(-.3, .2, -.16, .105, '#93b0a4', 1, n=10)
         if e == 3:
-            for x, z, h in ((0, 0, 1.75), (.2, .12, 1.25), (-.19, .14, 1.05)): m.cyl(x, h * .42, z, .125, .055, h * .84, '#fdfcf7', 12, WALL, bev=0); m.cyl(x, h * .93, z, .055, 0, h * .24, '#dcc78f', 8, bev=0); m.ring(x, h * .5, z, .15, .022, '#d8e6ec', n=14, m=4)
-            m.dome(.42, .04, -.4, .16, '#c5e2ea', .9, n=12)
+            for x, z, h in ((0, 0, 1.5), (.17, .1, 1.05), (-.17, .09, .85), (.3, -.12, .7)): m.cyl(x, h * .42, z, .085, .04, h * .84, '#fdfcf7', 10, WALL, bev=0); m.cyl(x, h * .93, z, .04, 0, h * .24, '#d9cba6', 8, bev=0)
+            m.dome(-.42, 0, -.2, .12, '#cfe2e8', .9, n=10)
     return C
 
 # ---------------- shading and packing ----------------
