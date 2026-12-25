@@ -842,7 +842,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     if (raw < 1) { slow += ((raw > .03 ? 1 : 0) - slow) * (raw > .15 ? .1 : .02); if (slow > .7 && ratio > .55) { ratio = Math.max(.55, ratio * .85); slow = .2; resize(); } else if (slow > .75 && high) { high = false; slow = 0; } }
     const k = 9 * dt * 60; if (keys.has('arrowleft') || keys.has('a')) mode.drag(k, 0); if (keys.has('arrowright') || keys.has('d')) mode.drag(-k, 0); if (keys.has('arrowup') || keys.has('w')) mode.drag(0, k); if (keys.has('arrowdown') || keys.has('s')) mode.drag(0, -k); if (keys.has('q')) mode.twist(-dt); if (keys.has('e')) mode.twist(dt);
     starScale.value = H2 * dpr * ratio; mode.tick(dt); shake *= .02 ** dt; if (shake > .01 && !calm) cam.position.add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(shake * (mode === PL ? .12 : 1.6)));
-    cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, inset.r / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.render(mode.scene, mode.flash);
+    gl.info.reset(); cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, inset.r / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.render(mode.scene, mode.flash);
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W2, H2); if (!GFX.bare) mode.labels(); if (box) { cx.strokeStyle = '#fff'; cx.fillStyle = '#ffffff22'; cx.lineWidth = 1.5; const x = Math.min(box.a.x, box.b.x), y = Math.min(box.a.y, box.b.y); cx.fillRect(x, y, Math.abs(box.a.x - box.b.x), Math.abs(box.a.y - box.b.y)); cx.strokeRect(x, y, Math.abs(box.a.x - box.b.x), Math.abs(box.a.y - box.b.y)); }
   }
   // A ship or soldier rendered once for a button.
@@ -855,11 +855,11 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
   return {
     bare: false,
     init(canvas, overlay, events) {
-      gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; cam = new T.PerspectiveCamera(45, 1, .1, 1400); ov = overlay; cx = ov.getContext('2d'); on = events;
+      gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.info.autoReset = false; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; cam = new T.PerspectiveCamera(45, 1, .1, 1400); ov = overlay; cx = ov.getContext('2d'); on = events;
       makePost(); PL.setup(); GX.setup(); BT.setup(); LD.setup(); resize(); addEventListener('resize', resize); input(overlay); requestAnimationFrame(t => { last = t; frame(t); });
     },
     world(w) { world = w; }, planet(p, me) { PL.show(p, me); mode = PL; }, galaxy(me) { GX.show(0, me); mode = GX; }, battle(b) { mode = b.land ? LD : BT; mode.show(b); },
     get at() { return mode === PL ? 'planet' : mode === GX ? 'galaxy' : 'battle'; }, get p() { return PL.p; }, look(i, d, snap) { mode.look(i, d); if (snap) mode.snap(); }, spin(v) { PL.view.spin = v; }, dist(d) { mode.view.d = d; }, zoom(k) { mode.zoom(k); },
-    select(s) { Object.assign(sel, s); }, inset(i) { inset = i; }, thumb, quality(h) { high = h; ratio = h ? 1 : .7; slow = 0; resize(); }, get high() { return high; }, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
+    select(s) { Object.assign(sel, s); }, inset(i) { inset = i; }, thumb, quality(h) { high = h; ratio = h ? 1 : .7; slow = 0; resize(); }, get high() { return high; }, get stats() { const r = gl.info.render; return { calls: r.calls, tris: r.triangles, points: r.points, geos: gl.info.memory.geometries, texs: gl.info.memory.textures, w: gl.domElement.width, h: gl.domElement.height, high }; }, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
   };
 })();
