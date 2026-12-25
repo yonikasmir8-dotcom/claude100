@@ -109,7 +109,7 @@ function createField(sides, ground) {
   const tot = s => s.s.reduce((a, n) => a + n, 0), z = Math.max(.35, tot(sides[0]) / 17, tot(sides[1]) / 17), B = { land: 1, t: 0, units: [], fled: [], fx: [], orders: [[], []], form: [[], []], over: null, sides, z, id: 0, W: 250, H: 210, ground, def: ground.def, hills: [], woods: [], made: [[], []], ab: sides.map(() => ({ salvo: 0, shield: 0, rally: 0, salvoCd: 0, shieldCd: 0, rallyCd: 0 })) };
   let s = ground.seed || 1; const r = B.rand = () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, (s ^ s >>> 14) >>> 0) / 4294967296; for (let i = 0; i < 9; i++) r();
   const steep = { 2: 15, 5: 7, 4: 8, 7: 7 }[ground.t] || 5; for (let i = 0; i < (ground.t === 2 ? 8 : 5); i++) B.hills.push({ x: 20 + r() * 210, y: 20 + r() * 170, r: 24 + r() * 26, h: steep * (.5 + r()) });
-  for (let i = 0; i < ({ 6: 8, 1: 3, 2: 3, 5: 2 }[ground.t] || 0); i++) B.woods.push({ x: 16 + r() * 218, y: 45 + r() * 120, r: 13 + r() * 15 });
+  for (let i = 0; i < ({ 6: 8, 1: 3, 2: 3, 5: 2 }[ground.t] || 0); i++) B.woods.push({ x: ((v, f) => f ? 250 - v : v)(10 + r() * 62, r() < .5), y: 45 + r() * 120, r: 13 + r() * 15 });
   sides.forEach((o, side) => {
     const up = side ? 1 : -1, home = side ? 34 : B.H - 34, rows = [[], [], []], wings = [];
     o.s.forEach((n, k) => { if (!n) return B.made[side][k] = 0; const m = Math.max(1, Math.round(n / z)); B.made[side][k] = m; for (let i = 0; i < m; i++) (k === 1 ? wings : rows[k === 3 ? 0 : FIELD[k].kind === 2 ? 2 : 1]).push([k, n / m / z]); });
