@@ -34,7 +34,7 @@ const cardOf = (c, t) => { const h = c.deck[TECH[t].age]; return h && h.find(x =
 const SPREAD = 6;
 // What neighbours already know is easier to learn: 7% off for each people you have met that has it, six at most. Alone on a world, everything takes 30% longer.
 const spread = (W, c, t) => { let n = 0; for (const d of W.civs) if (d !== c && n < SPREAD && d.tech.includes(t) && met(W, c.i, d.i)) n++; return n; };
-const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1) * (1 - .07 * spread(W, c, t)) * (W.civs.some(d => met(W, c.i, d.i)) ? 1 : 1.3);
+const techCost = (W, c, t) => TECH[t].cost * 1.35 * .9 ** TECH[t].age * (TECH[t].age > 6 ? .6 : 1) * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1) * (1 - .07 * spread(W, c, t)) * (W.civs.some(d => met(W, c.i, d.i)) ? 1 : 1.3);
 function learn(W, c, t) {
   if (c.tech.includes(t)) return; const card = cardOf(c, t); c.tech.push(t); delete c.pr[t]; if (c.res === t) c.res = null;
   if (card && card[1] && !perk(c, card[1])) { c.pk.push(card[1]); msg(W, c, `Rare discovery: ${PERKS[card[1]][0]}. ${PERKS[card[1]][1]}`, 'good'); }
@@ -55,7 +55,7 @@ const customs = c => c.et.flatMap((v, a) => { const l = ETHOS[a].tr[v > 0 ? 1 : 
 function shift(W, c, a, n) { const was = customs(c).map(t => t[0]).join(); c.et[a] = clamp(c.et[a] + n, -100, 100); const now = customs(c); if (now.map(t => t[0]).join() === was) return; const fresh = now.find(t => !was.includes(t[0])); if (fresh) msg(W, c, `A new tradition: ${fresh[0]}. ${fxText(fresh[1])}.`, 'good'); recalc(W, c); rename(W, c); }
 function rename(W, c) {
   if (c.age < 2) return; const N = NATURE[c.f], a = c.et.map(Math.abs), k = a.indexOf(Math.max(...a)), n = `${a[k] >= 35 ? EPITHET[k][c.et[k] > 0 ? 1 : 0] + ' ' : ''}${N.adj} ${STATE[c.gv][c.et[0] > 0 ? 1 : 0]}`;
-  if (n !== c.n) { const old = c.n; c.n = n; W.tale.push([Math.round(W.t), `${old} is now known as the ${n}.`]); }
+  if (n !== c.n && !(c.rn > W.t)) { const old = c.n; c.n = n; c.rn = W.t + 300; W.tale.push([Math.round(W.t), `${old} is now known as the ${n}.`]); }
 }
 const ageName = c => c.main >= 0 && c.age >= 3 ? PATHS[c.main].ages[c.age - 3] : AGES[c.age].n;
 const unitName = (c, k) => k < LINE && c.main >= 0 && c.age >= 3 ? PATHS[c.main].units[k][era(c.age)] : UNITS[k].n[c.age];

@@ -254,7 +254,7 @@ const MISSIONS = [
 // What the victor can demand when an enemy capitulates. Occupied land is always kept.
 const TERMS = [
   { k: 'annex', n: 'Annex everything', c: 105, t: 'Their state ends. Every territory is yours.', x: ['border', 'vassal', 'repar', 'disarm', 'regime'] }, { k: 'border', n: 'Redraw the border', c: 40, t: 'Take the land that touches yours, a third of theirs at most.' },
-  { k: 'vassal', n: 'Make them a vassal', c: 60, t: 'They pay a fifth of their income and fight beside you.' }, { k: 'repar', n: 'Reparations', c: 25, t: 'Half of everything in their stores.' },
+  { k: 'vassal', n: 'Make them a vassal', c: 60, t: 'For a generation they pay a fifth of their income and fight beside you.' }, { k: 'repar', n: 'Reparations', c: 25, t: 'Half of everything in their stores.' },
   { k: 'disarm', n: 'Disarmament', c: 25, t: 'Their armies and fleets are broken up.' }, { k: 'regime', n: 'Install a government', c: 15, t: 'They adopt your form of government and warm to you.' }, { k: 'secrets', n: 'Open their archives', c: 25, t: 'Two discoveries you lack.' },
 ];
 // Ship modules: one per slot and class. Numbers multiply the class's own.

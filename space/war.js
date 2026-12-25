@@ -378,12 +378,14 @@ function fallout(W, c) {
 Object.assign(BUILD, { aegis: { n: ['', '', 'Interceptor field', 'Sky wall'], t: 'Shoots down half of all warheads aimed within three territories', c: { ma: 50, en: 40, cr: 40 }, s: 20, age: 7 } });
 
 // ---- Leagues: too much infamy, and the neighbours start writing to each other ----
+// Somebody who holds far more of a shared world than anyone else on it frightens the others, however quiet the armies are. Vassals count with their lord.
+function vast(W, G) { const n = c => c.s.tiles + sum(W.civs.filter(d => !d.dead && d.lord === c.i && d.home === c.home).map(d => d.s.tiles)), l = W.civs.filter(c => !c.dead && c.lord === null && c.home === W.civs[0].home).map(c => [n(c), c]).sort((a, b) => b[0] - a[0]); return l.length > 2 && l[0][0] > 60 && l[0][0] > l[1][0] * (2 - G * .4) ? l[0][1] : null; }
 function league(W) {
   const L = W.lg; if (L) { const v = W.civs[L.v]; if (v.dead || L.done && !L.m.some(i => W.st[i][L.v] === WAR)) { W.lg = null; return; } if (!L.done && W.t >= L.t) { L.done = 1; tell(W, `The League marches against ${v.n}.`, 'bad'); for (const i of L.m) if (!W.civs[i].dead && W.st[i][L.v] !== WAR) { for (const x of W.tr.filter(x => x === treaty(W, i, L.v, x.k))) W.tr = W.tr.filter(y => y !== x); W.truce[i][L.v] = W.truce[L.v][i] = 0; W.civs[i].cb[L.v] = W.t + 9; setWar(W, i, L.v); } } return; }
-  const G = DIFFS[W.diff].gang, big = W.top != null && W.t > 900 && G >= .35 ? W.civs[W.top] : null, l = W.civs.filter(c => !c.dead && c !== big && c.lord === null).map(might).sort((a, b) => b - a), tall = big && !big.dead && big.lord === null && might(big) > (l[0] || 0) * (2.4 - G * .6) ? big : null;
-  const v = W.civs.filter(c => !c.dead && c.bad > 60 - G * 15 && c.lord === null).sort((a, b) => b.bad - a.bad)[0] || tall; if (!v || Math.random() > .04 || (W.lgAt || 0) > W.t) return;
-  const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < (v === tall ? 25 : 0) && (v.adj?.[d.i] || d.age > 7 || Math.random() < .3) && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
-  mile(W, v, 'league', `${m.length} peoples unite against you`); W.lgAt = W.t + 900; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
+  const G = DIFFS[W.diff].gang, big = W.top != null && W.t > 900 && G >= .35 ? W.civs[W.top] : null, l = W.civs.filter(c => !c.dead && c !== big && c.lord === null).map(might).sort((a, b) => b - a), tall = big && !big.dead && big.lord === null && might(big) > (l[0] || 0) * (2.4 - G * .6) ? big : W.t > 900 && G >= .35 ? vast(W, G) : null;
+  const v = W.civs.filter(c => !c.dead && c.bad > 60 - G * 15 && c.lord === null).sort((a, b) => b.bad - a.bad)[0] || (G >= .35 && W.civs.find(c => !c.dead && c.lord === null && c.wo && c.wo.k === 10 && c.wo.st > 0)) || tall; if (!v || Math.random() > .04 || (W.lgAt || 0) > W.t) return;
+  const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < (v.wo?.k === 10 ? 60 : v === tall ? 25 : 0) && (v.adj?.[d.i] || d.age > 7 || Math.random() < .3) && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
+  mile(W, v, 'league', `${m.length} peoples unite against you`); W.lgAt = W.t + 600; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
 }
 
 // ---- Every second, for the world and for each people ----
@@ -422,12 +424,12 @@ function quartermaster(W, c, act) {
 const knows = (c, f, k) => (c.mem || []).some(m => m.f === f && m.k === k);
 // Letters. One people now and then thinks of something it would like from another.
 function letters(W, c) {
-  if (c.lord !== null || Math.random() > .035) return; const d = pick(W.civs.filter(d => met(W, c.i, d.i) && d.lord === null && W.st[c.i][d.i] !== WAR)); if (!d) return;
+  if (c.lord !== null || Math.random() > .035) return; const d = pick(W.civs.filter(d => met(W, c.i, d.i) && d.lord === null && W.st[c.i][d.i] !== WAR)); if (!d || (d.who && (d.post || 0) > W.t)) return; // a ruler's desk is not a letter box
   if (W.st[c.i][d.i] === PEACE && might(c) > might(d) * 2 && warlike(c) > 1 && W.op[c.i][d.i] < 15 && Math.random() < .25 * (knows(c, d.i, 'yielded') ? 2.4 : 1) * (knows(c, d.i, 'defied') ? .4 : 1) && !(c.ult > W.t)) { const it = Math.random() < .5 ? ['treaty', 'tribute'] : ['res', 'cr', Math.floor(d.r.cr * .4)]; try { demand(W, c, d, it); } catch { } return; }
   const warm = feeling(W, c, d.i), k = warm > 10 && Math.random() < .6 ? pick(['guard', 'study', 'trade', 'wed'].filter(k => !treaty(W, c.i, d.i, k)).concat('maps')) : c.main >= 0 && c.main === d.main && Math.random() < .5 ? pick(['study', 'rites']) : pick(Object.keys(TREATY).filter(k => !TREATY[k].one)), give = [], want = [], put = Math.random() < .3 ? c.tech.filter(t => !legal(W, c, d, ['tech', t])) : [];
   if (put.length) { const mine_ = d.tech.filter(t => !legal(W, d, c, ['tech', t])); if (!mine_.length) return; give.push(['tech', pick(put)]); want.push(['tech', pick(mine_)]); } else give.push(['treaty', k]);
   if (barred(W, c, d, give, want) || worth(W, c, d, give[0], !!put.length ? false : true) + (want.length ? worth(W, c, d, want[0], true) : 0) < (want.length ? -25 : 0)) return;
-  if (d.ai) { if (verdict(W, c, d, give, want) >= 0) strike_(W, c, d, give, want); } else if (!d.offers.some(o => o.f === c.i) && d.offers.length < 3) d.offers.push({ f: c.i, k: 'deal', g: give, w: want, till: W.t + 90 });
+  if (d.ai) { if (verdict(W, c, d, give, want) >= 0) strike_(W, c, d, give, want); } else if (!d.offers.some(o => o.f === c.i) && d.offers.length < 3) { d.offers.push({ f: c.i, k: 'deal', g: give, w: want, till: W.t + 90 }); d.post = W.t + 100 * Math.sqrt(W.pace); }
 }
 
 // ---- Taking the field in person: what stands on a contested territory, and what the fight does to it ----

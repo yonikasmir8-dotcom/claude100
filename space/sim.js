@@ -151,7 +151,7 @@ function newWorld({ seats = [{ n: 'You', f: 0 }], diff = 1, size = 400, pace = 3
 // Why a player should care, in the first ten seconds: where they are, who else is, and what is coming.
 function opening(W, c) {
   if (!c.who) return; const s = W.sys[c.home], P = sphere(s.f).pts, at = P[c.cap], d = W.civs.filter(d => d !== c && d.home === c.home).sort((a, b) => dot3(P[b.cap], at) - dot3(P[a.cap], at))[0], east = d && Math.sin(Math.atan2(P[d.cap][2], P[d.cap][0]) - Math.atan2(at[2], at[0])) < 0; // seen from outside, north up
-  c.nx = ['well', 35]; c.qAt = 150; c.xrAt = Math.max(c.xrAt, 210); mile(W, c, 'start', `${Math.round(c.pop)} families stop walking on ${GROUND[s.tiles[c.cap].t]} ${s.n}, and call it ${FACTIONS[c.f].cap}.${d ? ` Smoke in the ${east ? 'east' : 'west'} says ${d.n} got here first.` : ' Nobody has ever answered your fires.'} The old ones say raiders follow smoke. You have two minutes.`, { t: .25, p: c.home, i: c.cap });
+  c.nx = ['well', 35]; c.qAt = 150; c.xrAt = Math.max(c.xrAt, 210); mile(W, c, 'start', `Eight families stop walking on ${GROUND[s.tiles[c.cap].t]} ${s.n}, and call it ${FACTIONS[c.f].cap}.${d ? ` Smoke in the ${east ? 'east' : 'west'} says ${d.n} got here first.`.replace('says The ', 'says the ') : ' Nobody has ever answered your fires.'} The old ones say raiders follow smoke. You have two minutes.`, { t: .25, p: c.home, i: c.cap });
 }
 // ---- Derived numbers ----
 // What the first colony was allowed to be, for each world beyond the home world, four at most. Chosen in the tale 'charter'.
@@ -195,7 +195,7 @@ function breakdown(W, c, key) {
     const y = sum(Object.values(land)), gate = (key === 'en' && c.age < 5) || (key === 'ex' && c.age < 7 && !perk(c, 'prism')) ? 0 : 1, k = key === 'ae' ? (y > 0 ? y ** .6 * .5 / y : 0) : 1;
     for (const n in land) add(n, land[n] * k * gate); const free = { ma: .25 * A, en: .1 * A, ex: .03 * A, inf: .12, sci: .05, ae: .05 }[key]; if (free) add('Common work', free * gate); if (key === 'cr' || key === 'sci') add('People', c.pop * (key === 'cr' ? .011 : .008) * A);
     const base = sum(out.map(x => x[1])), mods = parts(W, c, key), up = Math.max(.2, 1 + sum(mods.map(x => x[1]))); mods.forEach(([n, v]) => add(n, base * v)); if (1 + sum(mods.map(x => x[1])) < .2) add('Never below a fifth', base * (.2 - 1 - sum(mods.map(x => x[1]))));
-    let now = base * up; const by = (n, f) => { add(n, now * (f - 1)); now *= f; }; by('Stability', .8 + c.sb * .004); if (key !== 'ae') by('Difficulty', boost(W, c)); if (RUN.includes(key)) by('Running a wide realm', 1 - girth(c)); if (key === 'fo') { by('Cold skies', 1 - W.wint); add('Eaten by the people', -c.pop * .017 * A); if (!perk(c, 'nofood')) add('Eaten by armies and crews', -units * .02 * A); }
+    let now = base * up; const by = (n, f) => { add(n, now * (f - 1)); now *= f; }; by('Stability', .8 + c.sb * .004); if (key !== 'ae') by('Difficulty', boost(W, c)); if (WIDE.includes(key)) by('Running a wide realm', 1 - girth(c)); if (key === 'fo') { by('Cold skies', 1 - W.wint); add('Eaten by the people', -c.pop * .017 * A); if (!perk(c, 'nofood')) add('Eaten by armies and crews', -units * .02 * A); }
     upkeep(c, key).forEach(x => add(...x));
   }
   const off = goal - sum(out.map(x => x[1])); if (Math.abs(off) > Math.max(1e-6, Math.abs(goal) * .001)) add('Since the last count', off); return out; // things built or lost in the last second
@@ -206,9 +206,9 @@ const boost = (W, c) => c.ai ? DIFFS[W.diff].eco : 1;
 const towns = c => (sum(Object.values(c.s.b)) + c.s.lv - c.s.tiles) * OUT(c.age); // buildings, and every step a place has grown
 const upkeep = (c, key) => key === 'cr' ? [['Upkeep of towns', -towns(c) * .045], ['Pay for armies', -Math.max(0, c.s.army - 4) * .05 * OUT(c.age)], ['Pay for crews', -c.s.fleet / 12 * .05 * OUT(c.age)]] : key === 'ma' ? [['Upkeep of towns', -towns(c) * .035], ['Arms and repairs', -Math.max(0, c.s.army - 4) * .02 * OUT(c.age)], ['Hulls and repairs', -c.s.fleet / 12 * .02 * OUT(c.age)]] : [];
 // The wider a realm for its age, the more of its yield goes into roads, clerks and garrisons: a sixth at a comfortable size, never more than 60%.
-const girth = c => Math.min(.6, .17 * (c.s.tiles / (14 + c.age * 13)) ** 1.25), RUN = ['fo', 'ma', 'cr', 'en', 'ex'];
+const girth = c => Math.min(.6, .17 * (c.s.tiles / (14 + c.age * 13)) ** 1.25), RUN = ['fo', 'ma', 'cr', 'en', 'ex'], WIDE = [...RUN, 'inf', 'sci'];
 // Peoples pay more for the same wall when there are more hands between the order and the mason.
-const bulk = c => 1 + (c.s ? c.s.tiles : 1) / 25;
+const bulk = c => 1 + ((c.s ? c.s.tiles : 1) / 25) ** .7;
 const hostile = (W, a, b) => a !== b && (a < 0 || b < 0 || W.st[a][b] === WAR);
 const HOLD = { 2: 1.4, 5: 1.15, 6: 1.2, 3: .95 }; // how well the ground itself defends
 const seat = (W, t) => { const c = W.civs[t.o]; return W.sys[c.home].tiles[c.cap] === t; };
@@ -301,7 +301,7 @@ function census(W) {
     c.s.cap = (8 + c.s.lv * 3.5) * (1 + c.age * .1);
     c.rate = {
       fo: y.fo * up('fo') * run * (1 - W.wint) - c.pop * .017 * A - (perk(c, 'nofood') ? 0 : units * .02 * A), ma: (y.ma + .25 * A) * up('ma') * run + upkeep(c, 'ma').reduce((x, u) => x + u[1], 0), cr: (y.cr + c.pop * .011 * A) * up('cr') * run + upkeep(c, 'cr').reduce((x, u) => x + u[1], 0),
-      en: c.age < 5 ? 0 : (y.en + .1 * A) * up('en') * run, ex: c.age < 7 && !perk(c, 'prism') ? 0 : (y.ex + .03 * A) * up('ex') * run, inf: (y.inf + .12) * up('inf') * ai, sci: (y.sci + c.pop * .008 * A + .05) * up('sci') * ai, ae: (y.ae ** .6 * .5 + .05) * up('ae'),
+      en: c.age < 5 ? 0 : (y.en + .1 * A) * up('en') * run, ex: c.age < 7 && !perk(c, 'prism') ? 0 : (y.ex + .03 * A) * up('ex') * run, inf: (y.inf + .12) * up('inf') * run, sci: (y.sci + c.pop * .008 * A + .05) * up('sci') * run, ae: (y.ae ** .6 * .5 + .05) * up('ae'),
     };
     c.k = +kardashev(c).toFixed(3);
   }
@@ -352,7 +352,7 @@ function flip(W, p, i, o, force, quiet) {
 }
 // Larger times move larger borders: taking one place brings the open country around it.
 function spill(W, p, i, o, force) {
-  const s = W.sys[p], S = sphere(s.f), c = W.civs[o]; let n = s.f < 5 ? 0 : Math.floor(c.age * (force === null ? .7 : .6));
+  const s = W.sys[p], S = sphere(s.f), c = W.civs[o]; let n = s.f < 5 ? 0 : Math.floor(c.age * (force === null ? .7 : .4));
   for (const j of shuffle([...S.nb[i]])) { const t = s.tiles[j]; if (n <= 0) break; if (force === null ? t.o === WILD && t.t && !t.j : t.o === force && t.l === 1 && t.b !== 'fort' && !t.j && !W.armies.some(a => a.p === p && a.at === j && a.o === force) && !(force >= 0 && W.civs[force].home === p && W.civs[force].cap === j)) { flip(W, p, j, o, force !== null, true); n--; } }
 }
 function fall(W, d, by) {
@@ -565,7 +565,7 @@ function produce(W, c, dt) {
   if (c.wo) {
     const o = c.wo, w = WONDERS[o.k];
     if (!o.paid && pay(c, wonderCost(o.k))) o.paid = 1;
-    if (o.paid && c.stall <= 0 && (o.p += dt * Math.max(.4, 1 + mod(c, 'fac') * .5)) >= (w.win ? 110 * Math.min(2, W.pace) : 25)) {
+    if (o.paid && c.stall <= 0 && (o.p += dt * Math.max(.4, 1 + mod(c, 'fac') * .5)) >= (w.win ? 75 * Math.min(2, W.pace) : 25)) {
       o.p = 0; o.paid = 0; o.st++;
       if (w.win) mile(W, c, 'loom', `${c.n}: stage ${o.st} of ${w.st}`, { n: o.st }); if (w.win && o.st < w.st) tell(W, `${c.n} has finished stage ${o.st} of ${w.st} of ${wonderName(c, o.k)}.`, 'bad');
       if (o.st >= w.st) finishWonder(W, c, o.k);
@@ -624,9 +624,12 @@ function life(W, c) {
 // What no longer fits into the stores is not lost: c.sp says what it goes into. c.spv is how much that has been lately, in goods of the first age.
 const SURPLUS = [
   { n: 'Learning', t: 'Scholars live off what the stores cannot hold. Speeds up what you are studying.' }, { n: 'Public works', t: 'Baths, bread and statues. Up to +12 stability, and influence.' }, { n: 'Arms', t: 'Drill yards and training. Army experience and manpower.' },
+  { n: 'Trade', t: 'Merchants sell what the stores cannot hold and bring back what you have least of.' },
 ];
+const spOf = c => c.sp ?? 3;
 function surplus(W, c, n) {
-  c.spv = (c.spv || 0) * .95 + n * .05; if (!(n > 0)) return; const k = c.sp || 0; if (k === 0 && c.res) c.pr[c.res] = (c.pr[c.res] || 0) + spillOf(c, n); if (k === 1) c.r.inf += n * .012; if (k === 2) { c.ax += n * .01; c.mp = Math.min(Math.max(1, limit(c) - c.s.army), c.mp + n * .012); }
+  c.spv = (c.spv || 0) * .95 + n * .05; if (!(n > 0)) return; const k = spOf(c); if (k === 0 && c.res) c.pr[c.res] = (c.pr[c.res] || 0) + spillOf(c, n); if (k === 1) c.r.inf += n * .012; if (k === 2) { c.ax += n * .01; c.mp = Math.min(Math.max(1, limit(c) - c.s.army), c.mp + n * .012); }
+  if (k === 3) { const lo = ['fo', 'ma', 'cr', ...(c.age > 4 ? ['en'] : []), ...(c.age > 6 ? ['ex'] : [])].sort((a, b) => c.r[a] - c.r[b])[0]; c.r[lo] = Math.min(store(c), c.r[lo] + n * COST(c.age) / rateOf(c)); }
 }
 const spillOf = (c, n) => n * .07 * OUT(c.age) * Math.max(.2, 1 + mod(c, 'sci'));
 // Standing orders of a player: an army kept at c.std units without asking, in fresh designs; and every few minutes one line on what governors and staff have done.
@@ -643,7 +646,7 @@ function steward(W, c, beat) {
 const guardAt = (W, c, p, i) => W.sys[p].tiles[i].g + sum(W.armies.filter(a => a.p === p && a.at === i && a.o === c.i).map(a => strength(W, a)));
 // A player's first raid comes early, is small, and is remembered either way: sending the first soldiers home beats it, and ignoring it does not.
 function firstRaid(W, c) {
-  const s = W.sys[c.home], nb = sphere(s.f).nb, l = c.s.at.get(c.home).filter(i => i !== c.cap && nb[i].some(j => s.tiles[j].t && s.tiles[j].o < 0)); if (!l.length) return; const i = pick(l), g = Math.round((9 + Math.random() * 2) * DIFFS[W.diff].rough); c.rd0 = 1;
+  const s = W.sys[c.home], nb = sphere(s.f).nb, l = c.s.at.get(c.home).filter(i => i !== c.cap && nb[i].some(j => s.tiles[j].t && s.tiles[j].o < 0)); if (!l.length) return; const i = pick(l), g = Math.round((7.3 + Math.random() * 1.6) * DIFFS[W.diff].rough); c.rd0 = 1;
   c.rd = { p: c.home, i, g, till: W.t + 55, first: 1 }; msg(W, c, `Smoke on the hills. Raiders are coming for ${placeName(W, c.home, i)}, ${g} strong, in 55 seconds.`, 'bad', { p: c.home, i });
 }
 function raiders(W, c) {
@@ -745,7 +748,7 @@ function contact(W, c) {
 function leading(W) { const l = W.civs.filter(c => !c.dead && c.lord === null).map(c => [might(c), c.i]).sort((a, b) => b[0] - a[0]); return l.length > 1 && l[0][0] > l[1][0] * 1.25 ? l[0][1] : null; }
 function propose(W, a, b, k) {
   const d = W.civs[b];
-  if (!d.ai) { if (!d.offers.some(o => o.f === a && o.k === k)) d.offers.push({ f: a, k, till: W.t + 60 }); return; }
+  if (!d.ai) { if (k !== 'peace' && W.civs[a].ai) { if ((d.post || 0) > W.t) return; d.post = W.t + 100 * Math.sqrt(W.pace); } if (!d.offers.some(o => o.f === a && o.k === k)) d.offers.push({ f: a, k, till: W.t + 60 }); return; }
   if (regard(W, b, a, k) > 0) setPeace(W, a, b, k === 'peace' ? PEACE : k === 'pact' ? PACT : ALLY);
   else msg(W, W.civs[a], `${d.n} refuses your offer.`, 'bad');
 }
@@ -814,7 +817,7 @@ const CMDS = {
   mission(W, c, d, k) { whole(d, W.civs.length); const M = MISSIONS.find(m => m.k === k) || fail('Bad value'); if (d === c.i || !met(W, c.i, d)) fail('Not met'); if ((c.net[d] || 0) < M.net) fail('Your network there is too thin'); if (k === 'coup' && W.civs[d].sb >= COUP) fail('Their government stands too firmly'); c.net[d] -= M.net; deed(W, c, 'spy'); operate(W, c, W.civs[d], M); },
   terms(W, c, d, l) { const F = W.conf.find(f => f.w === c.i && f.d === d) || fail('The conference is over'); if (!Array.isArray(l) || l.length > TERMS.length) fail('Bad value'); settle(W, F, [...new Set(l)]); },
   secede(W, c) { if (c.lord === null) fail('You kneel to no one'); const l = c.lord; free(W, c); W.st[c.i][l] = W.st[l][c.i] = PEACE; W.truce[c.i][l] = W.truce[l][c.i] = 0; setWar(W, c.i, l); },
-  surplus(W, c, k) { whole(k, SURPLUS.length); if ((c.sp || 0) === k) fail('Already so'); c.sp = k; },
+  surplus(W, c, k) { whole(k, SURPLUS.length); if (spOf(c) === k) fail('Already so'); c.sp = k; },
   standing(W, c, n) { whole(n, 1000); c.std = n || null; },
   delegate(W, c, k, on) { if (!DELEGATE.includes(k)) fail('Bad value'); c.del[k] = on === true; },
   gov(W, c, p, on) { whole(p, W.sys.length); c.gov = c.gov.filter(x => x !== p); if (on === true) c.gov.push(p); },
@@ -854,20 +857,24 @@ function cmd(W, who, name, args) {
 const atWar = (W, c) => W.civs.some(d => d.i !== c.i && !d.dead && W.st[c.i][d.i] === WAR), spies = c => 1 + Math.floor(c.age / 3) + (c.min[2] !== null ? 1 : 0);
 // What stability and war support are drifting towards, item by item.
 const COUP = 35, REVOLT = 32; // below these a rival can stage a coup, and land breaks away
-const mood = (W, c) => [['People', 50], ['Government and council', mod(c, 'stab')], ['Places of worship', Math.min(18, Math.round(c.s.b.temple / Math.max(4, c.s.tiles) * 200))], ['Hunger', c.r.fo <= 0 && c.rate.fo < 0 ? -30 : 0], ['War weariness', -Math.min(40, Math.round(c.ww))], ['Occupied lands', -Math.min(30, Math.round(c.s.rs / Math.max(1, c.s.tiles) * 60))], ['Demands of the age', -c.age * 4], ['A wide realm', -Math.min(25, Math.round(c.s.tiles / (20 + c.age * 12) * 6))], ['Land taken too fast', -Math.min(35, Math.round((c.ox || 0) * 1.5))], ['Unpaid soldiers', c.r.cr <= 0 && c.rate.cr < 0 ? -15 : 0], ['Vassal', c.lord !== null ? -8 : 0], ['Haunted land', -Math.min(20, perk(c, 'undertow') ? 0 : Math.round((c.s.el.shade || 0) / Math.max(4, c.s.tiles) * 80))], ['Public works', c.sp === 1 ? Math.min(12, Math.round((c.spv || 0) * 1.5)) : 0], ['Land in bloom', Math.min(10, Math.round((c.s.el.bloom || 0) / Math.max(4, c.s.tiles) * 60))]];
+const mood = (W, c) => [['People', 50], ['Government and council', mod(c, 'stab')], ['Places of worship', Math.min(18, Math.round(c.s.b.temple / Math.max(4, c.s.tiles) * 200))], ['Hunger', c.r.fo <= 0 && c.rate.fo < 0 ? -30 : 0], ['War weariness', -Math.min(40, Math.round(c.ww))], ['Occupied lands', -Math.min(30, Math.round(c.s.rs / Math.max(1, c.s.tiles) * 60))], ['Demands of the age', -c.age * 4], ['A wide realm', -Math.min(60, Math.round(c.s.tiles / (20 + c.age * 12) * 8))], ['Restless vassals', -Math.min(30, 5 * W.civs.filter(d => d.lord === c.i && !d.dead).length)], ['Land taken too fast', -Math.min(35, Math.round((c.ox || 0) * 1.5))], ['Unpaid soldiers', c.r.cr <= 0 && c.rate.cr < 0 ? -15 : 0], ['Vassal', c.lord !== null ? -8 : 0], ['Haunted land', -Math.min(20, perk(c, 'undertow') ? 0 : Math.round((c.s.el.shade || 0) / Math.max(4, c.s.tiles) * 80))], ['Public works', c.sp === 1 ? Math.min(12, Math.round((c.spv || 0) * 1.5)) : 0], ['Land in bloom', Math.min(10, Math.round((c.s.el.bloom || 0) / Math.max(4, c.s.tiles) * 60))]];
 const spirit = (W, c) => [['People', 45], ['Government and council', mod(c, 'ws')], ['War weariness', -Math.min(45, Math.round(c.ww * 1.2))], ['Homeland under attack', c.s.tiles < c.base * .95 && atWar(W, c) ? 20 : 0]];
+const OATH = 700; // seconds a vassal is bound, times the root of the pace: about twenty minutes at full pace
 function society(W, c) {
   const war = atWar(W, c), total = l => clamp(l.reduce((a, x) => a + x[1], 0), 0, 100);
   c.sb += (total(mood(W, c)) - c.sb) * .015; c.ws += (total(spirit(W, c)) - c.ws) * .012; c.ww = Math.max(0, c.ww + (war ? .03 : -.12)); if (c.stall > 0) c.stall--;
-  c.ax += Math.min(.12, c.s.army * .004) * (1 + mod(c, 'xp')); c.mp = Math.min(Math.max(1, limit(c) - c.s.army), c.mp + limit(c) / 220);
+  c.ax += Math.min(.12, c.s.army * .004) * (1 + mod(c, 'xp')); c.mp = c.s.army > limit(c) * 1.1 ? Math.max(0, c.mp - .1) : Math.min(Math.max(1, limit(c) - c.s.army), c.mp + limit(c) / 220);
+  if (c.s.army > limit(c) * 1.6) for (const a of W.armies) if (a.o === c.i && !a.f) hurt(a.u, 1, .0015); // more soldiers than the people can keep: they drift home
   for (const k in c.ag) if (+k !== c.i && c.ag[k]) c.net[k] = W.civs[k].dead ? 0 : Math.min(100, (c.net[k] || 0) + c.ag[k] * .22 * (1 + mod(c, 'spy')) / (1 + mod(W.civs[k], 'guard') + (W.civs[k].ag[k] || 0) * .3));
   if (c.jus && c.jus.till <= W.t) { c.cb[c.jus.d] = W.t + 180; msg(W, c, `You now have a just cause for war against ${W.civs[c.jus.d].n}.`, 'good'); c.jus = null; }
-  if (c.lord !== null) { const l = W.civs[c.lord]; for (const k of ['fo', 'ma', 'cr', 'en', 'ex']) if (c.rate[k] > 0) l.r[k] += c.rate[k] * .2; if (c.ai && might(c) > might(l) * 1.25 && W.op[c.i][l.i] < 20 && Math.random() < .01) CMDS.secede(W, c); }
+  if (c.lord === null) c.oath = 0; else if (!c.oath) c.oath = Math.round(W.t + OATH * Math.sqrt(W.pace)); else if (W.t > c.oath) { const l = c.lord; free(W, c); W.truce[c.i][l] = W.truce[l][c.i] = W.t + 300; W.op[c.i][l] += 10; msg(W, W.civs[l], `The oath of ${c.n} has run out. They bow, thank you, and go home.`, 'info'); msg(W, c, 'Your oath has run out. You answer to no one.', 'good'); }
+  if (c.lord !== null) { const l = W.civs[c.lord]; for (const k of ['fo', 'ma', 'cr', 'en', 'ex']) if (c.rate[k] > 0) l.r[k] += c.rate[k] * .2; if (c.ai && W.op[c.i][l.i] < 20 && Math.random() < .01 && (might(c) > might(l) * 1.25 || (l.sb < 38 && might(c) > might(l) * .3))) CMDS.secede(W, c); }
   if (c.ox > 0) c.ox = Math.max(0, c.ox - .02 - c.s.tiles * .0002); if (c.r.cr <= 0 && c.rate.cr < 0) for (const a of W.armies) if (a.o === c.i) { a.or = Math.max(.1, a.or - .02); hurt(a.u, 1, .002); }
   // Land without order slips away.
   if (c.sb < REVOLT && Math.random() < (REVOLT - c.sb) * .0014) {
     const l = []; W.sys.forEach((s, p) => s.tiles.forEach((t, i) => { if (t.o === c.i && !(p === c.home && i === c.cap) && !W.armies.some(a => a.p === p && a.at === i)) l.push([p, i, (t.rs || 0) + Math.random() * .6]); }));
-    if (l.length) { const [p, i] = l.sort((a, b) => b[2] - a[2])[0], t = W.sys[p].tiles[i]; rise_ = [i, ...sphere(W.sys[p].f).nb[i].filter(j => { const u = W.sys[p].tiles[j]; return u.o === c.i && (u.rs || 0) > .35 && !(p === c.home && j === c.cap) && !W.armies.some(a => a.p === p && a.at === j); })]; for (const j of rise_) { const u = W.sys[p].tiles[j]; u.g = garrison(W, u) * 1.1; Object.assign(u, { o: NATIVE, j: null, cp: 0, rs: 0 }); } msg(W, c, `Revolt. ${rise_.length > 1 ? rise_.length + ' territories' : 'A territory'} on ${W.sys[p].n} ${rise_.length > 1 ? 'throw' : 'throws'} out your officials.`, 'bad', { p, i }); boom(W, 'dead', { p, i, o: c.i }); }
+    if (l.length) { const [p, i] = l.sort((a, b) => b[2] - a[2])[0], most = 1 + Math.floor(c.s.tiles / 40 * (REVOLT - c.sb) / 16), nb = sphere(W.sys[p].f).nb, rise_ = [i]; for (const u of rise_) for (const j of nb[u]) { const v = W.sys[p].tiles[j]; if (!rise_.includes(j) && v.o === c.i && (rise_.length < most || (u === i && (v.rs || 0) > .35)) && !(p === c.home && j === c.cap) && !W.armies.some(a => a.p === p && a.at === j)) rise_.push(j); } // the wider the realm, the larger the piece that goes
+      for (const j of rise_) { const u = W.sys[p].tiles[j]; u.g = garrison(W, u) * 1.1; Object.assign(u, { o: NATIVE, j: null, cp: 0, rs: 0 }); } msg(W, c, `Revolt. ${rise_.length > 1 ? rise_.length + ' territories' : 'A territory'} on ${W.sys[p].n} ${rise_.length > 1 ? 'throw' : 'throws'} out your officials.`, 'bad', { p, i }); boom(W, 'dead', { p, i, o: c.i }); }
   }
 }
 function commander(W, c) {
@@ -914,7 +921,7 @@ function front(W, c, p) {
   P.n = line_.length; if (!line_.length) { P.pr = Math.max(0, P.pr - .01); return; }
   const m = leader(c, 'p', p), busy = mine_.some(a => a.f && s.tiles[a.at].o !== c.i); P.pr = clamp(P.pr + (busy ? -.02 : .006 * (1 + trait(m, 'plan'))), 0, .3);
   const aimed_ = P.m === 'spear' || P.m === 'pincer', at = i => W.armies.filter(a => a.p === p && a.at === i), threat = new Map(line_.map(([i, n]) => [i, 1 + sum(n.map(j => sum(at(j).filter(b => hostile(W, b.o, c.i)).map(b => armyPower(W, b))) + s.tiles[j].g * .3)) + (aimed_ ? 40 * OUT(c.age) * Math.max(0, S.pts[i].reduce((x, v, k) => x + v * S.pts[P.to][k], 0)) ** 6 : 0)])), held = new Map(line_.map(([i]) => [i, 0]));
-  const near_ = j => P.to === null || P.to === undefined ? 0 : S.pts[j].reduce((x, v, k) => x + v * S.pts[P.to][k], 0), bar_ = { push: 1.35, spear: 1.05, pincer: 1.1, bleed: 2.2, raid: 1.2, depth: 1.05 }[P.m], prize = { spear: j => near_(j) * 3, pincer: j => near_(j) * 2 + S.nb[j].filter(k => s.tiles[k].o === c.i).length * .5, raid: j => (s.tiles[j].b && s.tiles[j].b !== 'fort' ? 3 : 0) + s.tiles[j].l * .4, depth: j => s.tiles[j].cu === c.i ? 2 : -99 }[P.m] || (j => S.nb[j].filter(k => s.tiles[k].o === c.i).length * .25 + (s.tiles[j].t && s.tiles[j].l > 1 ? .3 : 0)); // close pockets, take towns
+  const near_ = j => P.to === null || P.to === undefined ? 0 : S.pts[j].reduce((x, v, k) => x + v * S.pts[P.to][k], 0), bar_ = { push: 1.2, spear: 1.05, pincer: 1.1, bleed: 2.2, raid: 1.2, depth: 1.05 }[P.m], prize = { spear: j => near_(j) * 3, pincer: j => near_(j) * 2 + S.nb[j].filter(k => s.tiles[k].o === c.i).length * .5, raid: j => (s.tiles[j].b && s.tiles[j].b !== 'fort' ? 3 : 0) + s.tiles[j].l * .4, depth: j => s.tiles[j].cu === c.i ? 2 : -99 }[P.m] || (j => S.nb[j].filter(k => s.tiles[k].o === c.i).length * .25 + (s.tiles[j].t && s.tiles[j].l > 1 ? .3 : 0)); // close pockets, take towns
   const ready = mine_.filter(a => !a.f && !a.ret), spot = a => a.path.length ? a.path[a.path.length - 1] : a.at; for (const a of ready) if (held.has(spot(a))) held.set(spot(a), held.get(spot(a)) + armyPower(W, a));
   const go = (a, i) => { const path = landPath(W, a, i); if (path) { a.path = path; a.g = 0; } };
   // First thrusts, where the odds are good.
@@ -923,7 +930,7 @@ function front(W, c, p) {
     const list = [...aims].map(([j, from]) => { const def = s.tiles[j].g + sum(at(j).filter(b => hostile(W, b.o, c.i)).map(b => strength(W, b, c.i) * 1.25)), who = ready.filter(a => !a.path.length && from.includes(a.at) && a.or > .65 && a.su > .3); return { j, def, who, odds: sum(who.map(a => strength(W, a, s.tiles[j].o, s.tiles[j]))) / (def + 1), v: prize(j) }; });
     for (const x of list.sort((a, b) => b.odds + b.v - a.odds - a.v)) {
       if (x.odds < bar_ || x.v < -50 || (aimed_ && near_(x.j) < Math.max(...line_.map(l => near_(l[0]))) - .35)) continue;
-      let sent = 0; for (const a of x.who.filter(a => !a.path.length).sort((a, b) => armyPower(W, b) - armyPower(W, a))) { if (sent > x.def * 1.8 + 1) break; go(a, x.j); sent += strength(W, a); }
+      let sent = 0; for (const a of x.who.filter(a => !a.path.length).sort((a, b) => armyPower(W, b) - armyPower(W, a))) { if (sent > x.def * 1.45 + 1) break; go(a, x.j); sent += strength(W, a); }
     }
   }
   // Then everyone else to the thinnest stretch, unless they already stand on one that needs them.
@@ -1065,6 +1072,7 @@ function think(W, c) {
   }
   // Production: an army in proportion to the land, and never far behind the most dangerous neighbour; then a fleet.
   const fear = L.wit > .3 ? threat(W, c) : null, need = Math.max(3 + q.tiles * .32 * F.war * (foes.length ? 1.8 : 1), fear ? fear.s.army * (foes.includes(fear) ? 1.2 : .75) * L.wit : 0), fleetNeed = c.age < 7 || !q.b.yard ? 0 : (40 + q.tiles * 7 * F.war) * (1 + (c.age - 7) * .8);
+  if (q.army > limit(c) * .95 || c.mp < 1) c.q = c.q.filter(l => l.paid || l.k === 's'); // recruits nobody can find must not hold up the shipyard
   if (c.q.length < 1 + Math.ceil(L.hand / 2)) {
     if (q.army < Math.min(need, limit(c)) && c.mp > 2) act('train', 'u', foes.length && broken(c) > .15 && clever() ? 3 : rnd(c.tp.length), 1);
     if (q.fleet < fleetNeed) { const ok = SHIPS.slice(0, 6).map((s, i) => i).filter(i => c.age >= (SHIPS[i].age || 7) && (i < 5 || q.fleet > 700)); act('train', 's', pick(ok), 1, pick(worlds.filter(p => W.sys[p].tiles.some(t => t.o === c.i && t.b === 'yard')))); }
@@ -1228,8 +1236,9 @@ const outlook = (W, c) => asked(W, c, 'o', () => {
     if (b && q.jobs < builders(c)) fix.push({ x: workName(W, c, b[0], b[1], b[2]), v: 3, gain: 'Uses the builders and the stores', cost: jobOf(W, c, b[0], b[1], b[2]).cost, act: ['queue', b[0], b[1], b[2]], open: ['build'], no: null });
     if (short) fix.push({ x: `Trade ${RES[l[0]].toLowerCase()} for ${RES[short].toLowerCase()}`, v: 2, gain: `+${n} ${RES[short].toLowerCase()}`, cost: { [l[0]]: n * rateOf(c) }, act: ['trade', l[0], short], open: ['stores'], no: null });
     { const g = ownLand(W, c).find(x => !x[2].b); fix.push({ x: `Build a ${BUILD.granary.n[era(c.age)].toLowerCase()}`, v: 1, gain: `Room for ${Math.round(40 * COST(c.age))} more of everything`, cost: buildCost(c, 'granary'), act: g ? ['queue', g[0], g[1], 'granary'] : null, open: ['build'], no: g ? costing(c, buildCost(c, 'granary')) : 'No free ground' }); }
-    SURPLUS.forEach((S, k) => { if (k !== (c.sp || 0)) fix.push({ x: `Surplus into ${S.n.toLowerCase()}`, v: k === 1 && c.sb < 50 || k === 2 && atWar(W, c) ? 2.5 : .5, gain: k === 0 ? `${per(spillOf(c, c.spv || 0))} knowledge a second` : k === 1 ? `+${Math.min(12, Math.round((c.spv || 0) * 1.5))} stability, ${per((c.spv || 0) * .012)} influence a second` : `${per((c.spv || 0) * .012)} manpower a second`, act: ['surplus', k], open: ['stores'], no: null }); });
-    put('full', l.length > 2 ? 1 : 0, `The stores are full. ${l.map(k => RES[k]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${l.length > 1 ? 'spill' : 'spills'} over into ${SURPLUS[c.sp || 0].n.toLowerCase()}.`, null, lost, few(fix), { r: l[0] }); } }
+    const flow = Math.max(c.spv || 0, sum(l.map(k => c.rate[k])) / COST(c.age));
+    SURPLUS.forEach((S, k) => { if (k !== spOf(c)) fix.push({ x: `Surplus into ${S.n.toLowerCase()}`, v: k === 1 && c.sb < 50 || k === 2 && atWar(W, c) ? 2.5 : .5, gain: k === 0 ? `${per(spillOf(c, flow))} knowledge a second` : k === 1 ? `+${Math.min(12, Math.round(flow * 1.5))} stability, ${per(flow * .012)} influence a second` : k === 3 ? `${per(flow * COST(c.age) / rateOf(c))} a second of what is scarcest` : `${per(flow * .012)} manpower a second`, act: ['surplus', k], open: ['stores'], no: null }); });
+    put('full', l.length > 2 ? 1 : 0, `The stores are full. ${l.map(k => RES[k]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${l.length > 1 ? 'spill' : 'spills'} over into ${SURPLUS[spOf(c)].n.toLowerCase()}.`, null, lost, few(fix), { r: l[0] }); } }
   { const l = W.armies.filter(a => a.o === c.i && a.su < .5); if (l.length) { const a = l.sort((x, y) => x.su - y.su)[0], d = supplyMap(W, c, a.p), P = sphere(W.sys[a.p].f).pts, to = [...d].filter(([i, n]) => n <= Math.max(1, reach(c, W.sys[a.p].f) - 1) && W.sys[a.p].tiles[i].o === c.i).map(([i]) => [dot3(P[i], P[a.at]), i]).sort((x, y) => y[0] - x[0]).slice(0, 4).find(x => x[1] === a.at || landPath(W, a, x[1])), t = a.su > .15 ? Math.round(Math.log(a.su / .15) / .05) : 0;
     put('supply', a.su < .15 ? 3 : 2, `${l.length > 1 ? `${l.length} armies are` : `${a.n || 'An army'} is`} short of supply at ${placeName(W, a.p, a.at)}.${a.su < .15 ? ' Soldiers are dying of it.' : ''}`, t, [['Supply', Math.round(a.su * 100)], ['Strength lost to it', -Math.round((.5 - .5 * a.su) * 100)]], few([to && { x: `Pull back to ${placeName(W, a.p, to[1])}`, v: 2, gain: 'Full supply there', act: ['move', a.id, to[1]], open: null, no: to[1] === a.at ? 'Already there' : null }, { x: 'Take the land between, or build barracks near the front', v: 1, gain: `Supply reaches ${reach(c, W.sys[a.p].f)} territories from a base`, act: null, open: ['build'], no: null }].filter(Boolean)), { p: a.p, i: a.at }); } }
   if (c.rd) { const R = c.rd, have = Math.round(guardAt(W, c, R.p, R.i)), t = Math.max(0, Math.round(R.till - W.t)), safe = have >= R.g, l = safe ? [] : W.armies.filter(a => a.o === c.i && a.p === R.p && !a.f && a.at !== R.i && (a.path.at(-1) !== R.i)).map(a => { const path = landPath(W, a, R.i), s = path ? Math.round(marchTime(W, a, path)) : 999; return { x: `Send ${a.n || 'an army'}`, v: s < t ? 100 + strength(W, a) : 1, gain: `${Math.round(have + strength(W, a))} strong instead of ${have}`, act: ['move', a.id, R.i], open: null, no: s < t ? null : path ? `Needs ${s} s to get there` : 'No way there' }; });
@@ -1256,7 +1265,7 @@ const outlook = (W, c) => asked(W, c, 'o', () => {
 // → the one to three things a good adviser would do now: { x, why, act, open, p, i }.
 const nextUp = (W, c) => asked(W, c, 'n', () => {
   const l = [], add = (v, x, why, act, open, p, i) => l.push({ v, x, why, act: act || null, open: open || null, p, i }); if (c.dead || W.over) return l;
-  for (const o of outlook(W, c)) { if (o.sev < 1 || o.k === 'full') continue; const f = o.fix.find(f => !f.no && (f.act || f.open)); if (o.k === 'idle') { if (f) add({ research: 46, focus: 44, builders: 40 }[o.what], f.x, f.gain, f.act, f.open, o.p, o.i); } else if (f) add(o.sev * 30 + (o.eta !== null && o.eta < 60 ? 10 : 0), f.x, o.x, f.act, f.open, o.p, o.i); else if (o.sev > 1) add(o.sev * 30 - 8, o.x, o.why.map(w => `${w[0]} ${w[1]}`).join(', '), null, { raid: ['recruit', 'land'], crisis: ['story', 'quests'] }[o.k] || ['realm', 'order'], o.p, o.i); }
+  for (const o of outlook(W, c)) { const f = o.fix.find(f => !f.no && (f.act || f.open)); if (o.k === 'full') { if (f) add(20, f.x, 'The stores are full', f.act, f.open); continue; } if (o.sev < 1) continue; if (o.k === 'idle') { if (f) add({ research: 46, focus: 44, builders: 40 }[o.what], f.x, f.gain, f.act, f.open, o.p, o.i); } else if (f) add(o.sev * 30 + (o.eta !== null && o.eta < 60 ? 10 : 0), f.x, o.x, f.act, f.open, o.p, o.i); else if (o.sev > 1) add(o.sev * 30 - 8, o.x, o.why.map(w => `${w[0]} ${w[1]}`).join(', '), null, { raid: ['recruit', 'land'], crisis: ['story', 'quests'] }[o.k] || ['realm', 'order'], o.p, o.i); }
   if (c.oo) add(75, 'Say where your people come from', 'It shapes what they discover, and is asked only once', null, ['realm', 'self']); if (W.conf.some(f => f.w === c.i)) add(95, 'Dictate the peace', 'An enemy has surrendered', null, ['peace']);
   for (const o of c.offers) add(o.k === 'demand' ? 80 : 55, o.k === 'demand' ? `Answer ${W.civs[o.f].n}` : `Hear ${W.civs[o.f].n}`, because(W, o) || 'An envoy is waiting', null, ['nations', 'meet']);
   if (c.ev) add(52, EVENTS[c.ev.i].n, 'Your people wait for a word from you', null, ['story', 'quests']); if (c.xr) add(54, CROSS[c.xr.i].n, 'Whatever you choose, another way closes', null, ['story', 'quests']); if (c.bp) add(48, 'Choose a branch', 'A new line of focuses opens', null, ['focus']);
