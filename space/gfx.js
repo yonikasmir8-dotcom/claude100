@@ -1052,7 +1052,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     if (m > 21 && at > 0 && pace.rest <= 0) { if (pace.up) { pace.wait = Math.min(240, pace.wait * 2.5); pace.up = 0; } pace.was = m; pace.from = QL; pace.skip = 6; pace.good = 0; step(STEPS[Math.max(0, at - (m > 40 ? 2 : 1))]); }
     else if (m < 17.6 && at < 4) { if ((pace.good += m * .02) > pace.wait) { pace.good = 0; pace.up = 1; pace.skip = 6; step(STEPS[at + 1]); } } else pace.good = 0;
   }
-  function lens() { cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, inset.r / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+  function lens() { cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, (inset.x ?? inset.r) / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
   const was = new T.Matrix4(); let wrote = 0;
   function frame(now) {
     requestAnimationFrame(frame); if (cap && now - last < 1000 / cap - 3) return; const raw = (now - last) / 1000; last = now; if (document.hidden) return; const dt = Math.min(.06, raw);
@@ -1086,6 +1086,6 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     get at() { return mode === PL ? 'planet' : mode === GX ? 'galaxy' : 'battle'; }, get p() { return PL.p; }, look(i, d, snap) { mode.look(i, d); if (snap) mode.snap(); }, spin(v) { PL.view.spin = v; }, dist(d) { mode.view.d = d; }, zoom(k) { mode.zoom(k); },
     // Quality: 'auto', or a fixed 'low' | 'medium' | 'high' | 'ultra'. cap(n) limits frames a second (0: none). quality(true|false) is the old switch.
     level(n) { auto = n === 'auto' || !STEPS.some(s => s.n === n); step(auto ? (QL === STEPS[0] || QL === STEPS[5] ? STEPS[touch ? 2 : 4] : QL) : STEPS.find(s => s.n === n)); pace.skip = 20; pace.rest = 0; }, get load() { return PL.load; }, get levelName() { return auto ? 'auto' : QL.n; }, cap(n) { cap = n; },
-    select(s) { Object.assign(sel, s); }, inset(i) { inset = { b: 0, r: 0, t: 0, ...i }; } /* l only keeps names clear of a tool column */, thumb, quality(h) { GFX.level(h ? 'auto' : 'low'); }, get high() { return auto || Q !== STEPS[0]; }, get stats() { const r = gl.info.render; return { calls: r.calls, tris: r.triangles, points: r.points, geos: gl.info.memory.geometries, texs: gl.info.memory.textures, w: gl.domElement.width, h: gl.domElement.height, high, step: STEPS.indexOf(QL) }; }, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
+    select(s) { Object.assign(sel, s); }, inset(i) { inset = { b: 0, r: 0, t: 0, ...i }; } /* l and r keep names clear of what stands there; x moves the centre (r if not given) */, thumb, quality(h) { GFX.level(h ? 'auto' : 'low'); }, get high() { return auto || Q !== STEPS[0]; }, get stats() { const r = gl.info.render; return { calls: r.calls, tris: r.triangles, points: r.points, geos: gl.info.memory.geometries, texs: gl.info.memory.textures, w: gl.domElement.width, h: gl.domElement.height, high, step: STEPS.indexOf(QL) }; }, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
   };
 })();

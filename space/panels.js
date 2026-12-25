@@ -174,7 +174,7 @@ const PANELS = (() => {
       <div class="vista field" ${back_(vista(W.sys[p], t, i))}><div><h2>${tileName(p, i)}</h2><small>${W.sys[p].n}${a.sd > 1 ? `. You attack from ${a.sd} sides` : ''}</small></div><div class="odds"><b>${oddsWord(x)}</b><span class="num">${rate(x)} to 1</span></div></div>${tug(s, x)}
       <div class="sides">${face_(m, c, s.mine_, 'No commander here', a.ta)}${face_(n, O, s.foes, 'No commander seen', foeT)}</div>
       ${read ? `<p class="verdict ${read > 0 ? 'bad' : 'good'}">${ic(read > 0 ? 'down' : 'up', 24)}${read > 0 ? `${T(b?.ta)} takes your ${T(a.ta).toLowerCase()} apart. Change tactic.` : `Your ${T(a.ta).toLowerCase()} takes them apart. Press on.`}</p>` : ''}${n && hates(n, me) ? note(`${esc(named(n))} has fought you before, and remembers.`) : ''}
-      ${!net ? `<button class="k-primary main" data-act="takeField" data-args="[${p},${i}]">${ic('battle', 24)}<span>Command it yourself</span></button>` : ''}
+      ${!pitched(W, p, i, me) ? note('Nobody is left to fight here. Your soldiers are taking the place.') : !net ? `<button class="k-primary main" data-act="takeField" data-args="[${p},${i}]">${ic('battle', 24)}<span>Command it yourself</span></button>` : ''}
       ${hd('Staff orders', cpLine(c))}${orders_(a)}${hd('Tactic', 'Tap to order. Hover for what beats what')}${tactics_(a, t, foeT)}
       <div class="cols even"><section>${hd('What makes you strong')}<div class="block">${factorList(factors(W, a, b ? b.o : t.o, t))}</div></section><section>${hd('What makes them strong')}<div class="block">${b ? known ? factorList(factors(W, b, me, t)) : note('Your scouts cannot say. Bring scouts, or a better commander.') : row('Walls and garrison', fmt(t.g))}</div></section></div>${roll}`), 'wide'];
   }
