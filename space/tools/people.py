@@ -13,6 +13,12 @@ INFO = {
     'industrial-statesman': dict(era=2, sex='m', alt='A grey-bearded man in a black frock coat and high collar, before a window on factory chimneys'),
     'orchard-director': dict(era=2, eras=[2, 3], people=21, sex='m', alt='A stern grey-haired man in a high-collared green uniform stitched with a tree, before a glass garden dome'),
     'veyran-envoy': dict(era=3, people=4, sex='f', alt='A dark-haired woman in crimson robes with gold sunbursts, before a window on a planet from orbit'),
+    'leader-e1-01': dict(sex='f', alt='A dark-haired queen in a plain steel crown and a black velvet cloak bordered with gold leaves'),
+    'leader-e1-02': dict(sex='m', alt='A bearded marshal with a scarred cheek, in polished shoulder armour over undyed cloth'),
+    'leader-e1-03': dict(sex='m', alt='A young merchant prince in a feathered black cap and a gold chain, before a hazy harbour'),
+    'leader-e1-04': dict(sex='f', alt='A stern grey-haired abbess in a dark veil, holding books and scrolls'),
+    'leader-e1-05': dict(sex='f', alt='A young duchess with a jewelled hairpin and a dark cloak woven with pale flowers'),
+    'leader-e1-06': dict(sex='m', alt='A grey-bearded ruler in an ivory turban and a dark cloak held by a bronze brooch'),
     'first-settlement': dict(scene='settlement', alt='People raising the first mud and timber houses beside a river at sunrise'),
     'first-orbital-launch': dict(scene='launch', alt='A crowd on a hill watching the first rocket climb above a coastal city'),
 }

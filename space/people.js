@@ -3,6 +3,12 @@
 const PAINTED = [
   {"k": "early-clan-leader", "e": [0], "x": 0.556, "y": 0.208, "sex": "f", "alt": "A broad-shouldered woman with long dark curls, a woven shawl and a necklace of teeth, before thatched huts at dusk"},
   {"k": "industrial-statesman", "e": [2], "x": 0.557, "y": 0.232, "sex": "m", "alt": "A grey-bearded man in a black frock coat and high collar, before a window on factory chimneys"},
+  {"k": "leader-e1-01", "e": [1], "x": 0.562, "y": 0.244, "sex": "f", "alt": "A dark-haired queen in a plain steel crown and a black velvet cloak bordered with gold leaves"},
+  {"k": "leader-e1-02", "e": [1], "x": 0.537, "y": 0.204, "sex": "m", "alt": "A bearded marshal with a scarred cheek, in polished shoulder armour over undyed cloth"},
+  {"k": "leader-e1-03", "e": [1], "x": 0.55, "y": 0.209, "sex": "m", "alt": "A young merchant prince in a feathered black cap and a gold chain, before a hazy harbour"},
+  {"k": "leader-e1-04", "e": [1], "x": 0.572, "y": 0.201, "sex": "f", "alt": "A stern grey-haired abbess in a dark veil, holding books and scrolls"},
+  {"k": "leader-e1-05", "e": [1], "x": 0.543, "y": 0.215, "sex": "f", "alt": "A young duchess with a jewelled hairpin and a dark cloak woven with pale flowers"},
+  {"k": "leader-e1-06", "e": [1], "x": 0.52, "y": 0.257, "sex": "m", "alt": "A grey-bearded ruler in an ivory turban and a dark cloak held by a bronze brooch"},
   {"k": "orchard-director", "e": [2, 3], "x": 0.569, "y": 0.205, "p": 21, "sex": "m", "alt": "A stern grey-haired man in a high-collared green uniform stitched with a tree, before a glass garden dome"},
   {"k": "veyran-envoy", "e": [3], "x": 0.573, "y": 0.22, "p": 4, "sex": "f", "alt": "A dark-haired woman in crimson robes with gold sunbursts, before a window on a planet from orbit"},
 ];
