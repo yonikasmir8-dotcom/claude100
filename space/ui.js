@@ -382,7 +382,7 @@ const LOCAL = {
   sendDeal: async () => { const D = ui.deal; if (!await act('deal', D.d, D.g, D.w)) ui.deal = null; news(); refresh(); }, sendDemand: async () => { const D = ui.deal; if (!await act('demand', D.d, D.w[0])) ui.deal = null; news(); refresh(); },
   askLaunch: async (k, p, i) => { const d = W.civs[W.sys[p].tiles[i].o]; if (d && await dialog(`<h2>${BOMBS[k].n}</h2><p>Target: ${tileName(p, i)}, ${esc(d.n)}. ${BOMBS[k].t}. ${d.atom >= 100 ? '<b class="low">They have the bomb too, and twelve seconds to use it.</b>' : 'They cannot answer in kind.'} The whole world will see who did it.</p><div class="row"><button class="war" data-v="1">Launch</button><button data-v="">Stand down</button></div>`)) act('launch', k, p, i); }, ...CARDS_,
   pickArmy: id => { const a = W.armies.find(a => a.id === id); if (!a) return; GFX.planet(a.p, me); GFX.look(a.at, 9); sel = { armies: [id] }; tab = narrow() ? null : 'army'; refresh(); }, allArmies: () => { const p = GFX.p; sel.armies = W.armies.filter(a => a.o === me && a.p === p).map(a => a.id); refresh(); }, assignAll: on => { for (const id of sel.armies) act('assign', id, on); },
-  pickFleet: id => { const f = W.fleets.find(f => f.id === id); if (!f) return; GFX.galaxy(me); GFX.look(f.at, 40); sel = { armies: [], fleet: id }; tab = 'fleet'; refresh(); }, visit: p => { if (!W.sys[p].tiles.length) { if (net || solo) return hint('Nobody has surveyed that world yet. Send a fleet.'); discover(W, p); } GFX.planet(p, me); const i = W.sys[p].tiles.findIndex(t => own(t)); GFX.look(Math.max(0, i), 24); pickNone(); tab = null; refresh(); },
+  pickFleet: id => { const f = W.fleets.find(f => f.id === id); if (!f) return; GFX.galaxy(me); GFX.look(f.at, 40); sel = { armies: [], fleet: id }; tab = 'fleet'; refresh(); }, visit: p => { if (!W.sys[p].tiles.length) { if (net || solo) return void Promise.resolve(act('survey', p)).then(async no => { for (let k = 0; !no && k < 20 && !W.sys[p].tiles.length; k++) await new Promise(r => setTimeout(r, 150)); if (W.sys[p].tiles.length) LOCAL.visit(p); }); discover(W, p); } GFX.planet(p, me); const i = W.sys[p].tiles.findIndex(t => own(t)); GFX.look(Math.max(0, i), 24); pickNone(); tab = null; refresh(); },
   landing: (p, id) => { LOCAL.visit(p); sel = { armies: [], landing: id }; toast('Tap the territory to land in.', 'info'); refresh(); }, command,
   askWar: async d => { const c = civ(), just = c.cb[d] > W.t; if (await dialog(`<h2>War with the ${esc(W.civs[d].n)}?</h2><p>Their allies will join them. ${just ? 'You have a just cause, and your people know it.' : 'You have no just cause: it will cost 12 stability and 10 war support, and others will trust you less.'}</p><div class="row"><button class="war" data-v="1">Declare war</button><button data-v="">Hold</button></div>`)) act('war', d); },
   pickDesign: x => { const d = civ().tp[x]; ui.design = { x, n: d ? d.n : 'New division', u: force(...(d ? d.u : [2])) }; refresh(); }, designStep: (k, n) => { ui.design.u[k] += n; refresh(); }, saveDesign: () => act('design', ui.design.x, $('dname').value || ui.design.n, ui.design.u),
@@ -420,7 +420,7 @@ addEventListener('keydown', e => {
 // ---- Saves: whole worlds in IndexedDB, so a long game always fits ----
 let slot = 0, savedOk = true, shelf = [], attic = [];
 const base = fn => new Promise((ok, no) => { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('w'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('w', 'readwrite'), q = fn(t.objectStore('w')); t.oncomplete = () => { r.result.close(); ok(q && q.result); }; t.onerror = t.onabort = () => no(t.error); }; });
-const sheet = async () => { shelf = []; attic = []; for (let i = 0; i < 4; i++) try { const m = await base(s => s.get('m' + i)); if (m && m.v === 3) shelf[i] = m; const o = await base(s => s.get('oldm' + i)); if (o) attic[i] = o; } catch { savedOk = false; break; } };
+const sheet = async () => { shelf = []; attic = []; const l = []; try { await base(s => { for (let i = 0; i < 4; i++) l.push(s.get('m' + i), s.get('oldm' + i)); }); l.forEach(({ result: m }, k) => { if (k % 2) { if (m) attic[k >> 1] = m; } else if (m && m.v === 3) shelf[k >> 1] = m; }); } catch { savedOk = false; } };
 const save = async () => {
   if (!W || net || battle || over || !$('start').hidden) return; const c = civ(), n = slot, m = { v: W.v, n: c.n, a: ageName(c), t: W.t, c: c.c, f: c.f, at: Date.now() }; shelf[n] = m;
   const w = solo ? await solo.save() : W; if (!w) return; await base(s => { s.put(w, 'w' + n); s.put(m, 'm' + n); }).then(() => { savedOk = true; }, () => { savedOk = false; });
@@ -494,6 +494,7 @@ function frame(dt) {
 }
 addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save); addEventListener('resize', () => { if (!$('start').hidden && demo) show(); else if (!battle) insets(); });
 
+const shelved = sheet(); // read before the first frame is drawn: on a slow device every answer waits behind one
 setTimeout(() => { // let the title paint before the heavy work
   try {
     GFX.init($('gl'), $('ov'), { models: () => { $('dock')._h = $('body')._h = null; if (W && $('start').hidden) refresh(); }, tap: tapped, frame, sound: k => Snd.play(k), hover(r) { if (!battle && $('start').hidden) GFX.select({ hover: GFX.at === 'planet' ? r.tile ?? -1 : -1 }); }, out() { if ($('start').hidden && !battle) { const p = GFX.p; GFX.galaxy(me); GFX.look(p, 14, true); GFX.look(p, 80); pickNone(); tab = null; refresh(); } }, enter(p) { if (civ().seen.includes(p) && W.sys[p].tiles.length) { LOCAL.visit(p); GFX.dist(43); } },
@@ -501,9 +502,9 @@ setTimeout(() => { // let the title paint before the heavy work
   } catch (e) { console.error(e); $('wait').textContent = 'This device or browser could not start WebGL, which the game needs.'; return; }
   GFX.level(store_('t3-level') || (store_('t3-fast') ? 'low' : 'auto')); GFX.cap?.(+store_('t3-cap') || 0); demo = newWorld({ seats: [], size: 24 }); { // a world some thousands of years on, for the title screen
     const s = demo.sys[demo.civs[0].home], S_ = sphere(s.f), q = []; for (const c of demo.civs) { c.age = [3, 6, 8, 9][c.i % 4]; if (c.home === demo.civs[0].home) q.push(c.cap); }
-    for (const i of q) for (const j of S_.nb[i]) if (s.tiles[j].t && s.tiles[j].o < 0 && Math.random() < .86) { s.tiles[j].o = s.tiles[i].o; delete s.tiles[j].mi; q.push(j); }
+    for (const i of q) for (const j of S_.nb[i]) if (s.tiles[j].t && s.tiles[j].o < 0 && Math.random() < .995) { s.tiles[j].o = s.tiles[i].o; delete s.tiles[j].mi; q.push(j); }
     for (const i of q) { const t = s.tiles[i]; t.l = 1 + rnd(3); t.b = pick(['work', 'work', 'market', 'shop', 'school', 'temple', 'power', 'foundry', 'tower', 'clinic', 'grove', null]); } for (const e of ['rain', 'storm', 'fire', 'frost', 'bloom']) for (let k = 0; k < 5; k++) touch(demo, demo.civs[0].home, rnd(s.tiles.length), e); census(demo); for (const c of demo.civs) recalc(demo, c);
-  } $('wait').hidden = true; show(); sheet().then(() => menu());
+  } $('wait').hidden = true; show(); shelved.then(() => menu());
 }, 60);
 if (location.protocol.startsWith('http')) fetch('api/ping').then(r => r.ok ? r.json() : null).then(r => { if (r && r.type3) { served = true; if (menuPage === 'online') menu(); } }).catch(() => {});
 window.claude?.use?.('room').then(r => { lobby = r; if (r && menuPage === 'online' && !$('start').hidden) menu(); }).catch(() => {});

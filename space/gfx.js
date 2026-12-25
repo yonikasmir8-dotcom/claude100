@@ -720,6 +720,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     const facing = v => { let n = UP.clone().addScaledVector(v, -UP.dot(v)); if (n.length() < .1) n = N.clone().addScaledVector(v, -N.dot(v)); n.normalize(); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(n, v), n, v)); };
     const near = () => { const f = tileOf(F); return eyes[f] ? 1.9 + 8 / sys.f : 15; }; // you can only come close to land your people know
     return {
+      get eye() { axes(); return [F.x, F.y, F.z, view.d]; },
       scene, view, setup, refit() { for (const k in pools) { scene.remove(pools[k].m); pools[k].m.dispose(); delete pools[k]; } if (model('seg')) { ring.geometry = model('seg'); ring.material = kitMat; } plan.dirty = true; }, get load() { const o = { ground: ground.geometry.drawRange.count / 3 | 0, sea: sea.geometry.drawRange.count / 3 | 0, mist: mist.geometry.drawRange.count / 3 | 0 }; for (const k in pools) if (pools[k].n) o[k] = pools[k].n * pools[k].tris; return o; }, get p() { return p; }, get eyes() { return eyes; }, views: Object.keys(VIEWS), sees: i => eyes[i],
       show(np, w) { me = w; if (np !== p || sys !== world.sys[np]) { if (np !== p || wkey() !== PL.wid) { PL.wid = wkey(); build(np); fxDone = new Set(world.fx.map(f => f.id)); view.lit = false; } else sys = world.sys[np]; } },
       look(i, d) { axes(); view.to = facing(D[i]); if (d) view.dTo = view.flat ? d : Math.min(d, 12 * Math.max(1, Math.min(1.6, H2 / W2))); }, up() { axes(); view.to = facing(F); }, // however far away the caller asks for, the world fills the picture
@@ -1041,6 +1042,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
 
   const crisp = () => Math.min(devicePixelRatio || 1, Math.max(Math.min(.8, devicePixelRatio || 1), Math.sqrt(QL.px / (W2 * H2))));
   function resize() {
+    due = 2;
     const c = gl.domElement, r = c.parentElement.getBoundingClientRect(); W2 = Math.max(1, r.width); H2 = Math.max(1, r.height); ratio = 1; dpr = crisp(); gl.setPixelRatio(dpr); gl.setSize(W2, H2, false); post.size(Math.round(W2 * dpr), Math.round(H2 * dpr)); ink = Math.min(devicePixelRatio || 1, 2); ov.width = W2 * ink; ov.height = H2 * ink;
   }
   function step(q) { if (q === QL) return; QL = q; high = q !== STEPS[0]; resize(); }
@@ -1054,9 +1056,11 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
   }
   function lens() { cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, (inset.x ?? inset.r) / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
   const was = new T.Matrix4(); let wrote = 0;
+  let idle = false, due = 0;
   function frame(now) {
     requestAnimationFrame(frame); if (cap && now - last < 1000 / cap - 3) return; const raw = (now - last) / 1000; last = now; if (document.hidden) return; const dt = Math.min(.06, raw);
     on.frame?.(Math.min(.25, raw)); if (!mode || !world) return; time += dt; uni.uT.value = time; if (!cap) adapt(raw * 1000);
+    if (idle && due-- <= 0) return; // a full screen covers the world: keep the last picture
     const k = 9 * dt * 60; if (keys.has('arrowleft') || keys.has('a')) mode.drag(k, 0); if (keys.has('arrowright') || keys.has('d')) mode.drag(-k, 0); if (keys.has('arrowup') || keys.has('w')) mode.drag(0, k); if (keys.has('arrowdown') || keys.has('s')) mode.drag(0, -k); if (keys.has('q')) mode.twist(-dt); if (keys.has('e')) mode.twist(dt);
     starScale.value = H2 * dpr * ratio; mode.tick(dt); shake *= .02 ** dt; if (shake > .01 && !calm) cam.position.add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(shake * (mode === PL ? .12 : 1.6)));
     gl.info.reset(); lens(); post.render(mode.scene, mode.flash);
@@ -1082,7 +1086,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
       gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); gl.info.autoReset = false; gl.shadowMap.enabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.type = T.PCFSoftShadowMap; gl.outputColorSpace = T.LinearSRGBColorSpace; gl.toneMapping = T.NoToneMapping; cam = new T.PerspectiveCamera(45, 1, .1, 1400); ov = overlay; cx = ov.getContext('2d'); on = events;
       icons(); makePost(); PL.setup(); resize(); unpack().catch(e => console.warn(e)); addEventListener('resize', resize); input(overlay); requestAnimationFrame(t => { last = t; frame(t); });
     },
-    world(w) { world = w; }, planet(p, me) { PL.show(p, me); mode = PL; }, galaxy(me) { wake(GX); GX.show(0, me); if (mode !== GX) GX.home(); mode = GX; }, battle(b) { mode = wake(b.land ? LD : BT); mode.show(b); },
+    world(w) { world = w; }, planet(p, me) { PL.show(p, me); mode = PL; }, galaxy(me) { wake(GX); GX.show(0, me); if (mode !== GX) GX.home(); mode = GX; }, rest(v) { idle = !!v; due = 2; }, focus: () => mode === PL ? PL.eye : null, battle(b) { idle = false; mode = wake(b.land ? LD : BT); mode.show(b); },
     get at() { return mode === PL ? 'planet' : mode === GX ? 'galaxy' : 'battle'; }, get p() { return PL.p; }, look(i, d, snap) { mode.look(i, d); if (snap) mode.snap(); }, spin(v) { PL.view.spin = v; }, dist(d) { mode.view.d = d; }, zoom(k) { mode.zoom(k); },
     // Quality: 'auto', or a fixed 'low' | 'medium' | 'high' | 'ultra'. cap(n) limits frames a second (0: none). quality(true|false) is the old switch.
     level(n) { auto = n === 'auto' || !STEPS.some(s => s.n === n); step(auto ? (QL === STEPS[0] || QL === STEPS[5] ? STEPS[touch ? 2 : 4] : QL) : STEPS.find(s => s.n === n)); pace.skip = 20; pace.rest = 0; }, get load() { return PL.load; }, get levelName() { return auto ? 'auto' : QL.n; }, cap(n) { cap = n; },

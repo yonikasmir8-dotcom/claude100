@@ -117,10 +117,12 @@ function newWorld({ seats = [{ n: 'You', f: 0 }], diff = 1, size = 400, pace = 3
   });
   const W = { v: 3, t: 0, n: 0, id: 1, diff: level(diff), pace, over: null, sys, armies: [], fleets: [], civs: [], st: [], op: [], truce: [], laws: [], vote: null, voteAt: 0, won: {}, dice: null, strikes: [], fx: [], score: [], conf: [], hist: [], tale: [], mn: [], cris: null, om: shuffle(OMENS.map((_, i) => i)).slice(0, 2), gods: shuffle(GODS.map((_, i) => i)).slice(0, 8) };
   homes.forEach((p, h) => { sys[p].tiles = makePlanet(W, sys[p].b, sys[p].f, h === 0); });
+  // Players wear the colour they picked their people in; the others share out what is left.
+  const hue = []; fs.forEach((f, i) => { const c = FACTIONS[f].c || COLOURS[f % COLOURS.length]; if (seats[i] && !hue.includes(c)) hue[i] = c; }); { const left = COLOURS.filter(c => !hue.includes(c)); for (let i = 0; i < fs.length; i++) hue[i] ??= left.shift(); }
   fs.forEach((f, i) => {
     const F = FACTIONS[f], seat = seats[i], N_ = NATURE[f];
     W.civs.push({
-      i, f, c: COLOURS[i], n: F.n, who: seat ? seat.n : null, ai: !seat, home: homes[i < SHARED ? 0 : i - SHARED + 1], cap: 0, age: 0, dead: false, pop: 8, r: { fo: 40, ma: 30, cr: 20, en: 0, ex: 0, inf: 10, ae: 10 }, m: {}, rate: {}, s: null,
+      i, f, c: hue[i], n: F.n, who: seat ? seat.n : null, ai: !seat, home: homes[i < SHARED ? 0 : i - SHARED + 1], cap: 0, age: 0, dead: false, pop: 8, r: { fo: 40, ma: 30, cr: 20, en: 0, ex: 0, inf: 10, ae: 10 }, m: {}, rate: {}, s: null,
       tech: [], pr: {}, res: null, autoR: false, foc: [], fo: null, fp: 0, q: [], wo: null, won: [], ev: null, evd: [], evAt: 90 + rnd(60), tmp: [], msg: [], offers: [], gov: [], goal: 0, conq: 0, seen: [], nk: 0, think: i / NATIONS * 2,
       gv: 0, sb: 60, ws: 50, ww: 0, mp: 4, pol: POLICIES.map((_, k) => k === 2 || k === OCCUPIED ? 1 : 0), min: [null, null, null], lab: [2, 2, 2, 2, 2], doc: null, dl: 0, ax: 0, cm: [], tp: [{ n: 'Warband', u: force(2) }, { n: 'Riders', u: force(1, 1) }], sh: SHIPS.slice(0, 6).map(() => [0, 0, 0]),
       plan: {}, net: {}, ag: {}, cd: {}, cb: {}, lord: null, base: 1, lost: 0, stall: 0, del: { state: false, spies: false, war: false }, log: [],
@@ -685,6 +687,7 @@ const fail = t => { throw Error(t); };
 const CMDS = {
   claim(W, c, p, i) { start(W, c, p, i, 'claim'); }, up(W, c, p, i) { start(W, c, p, i, 'up'); },
   build(W, c, p, i, b) { if (!Object.hasOwn(BUILD, b)) fail('Bad value'); start(W, c, p, i, b); },
+  survey(W, c, p) { whole(p, W.sys.length); if (!c.seen.includes(p)) fail('Nobody has seen that star'); discover(W, p); },
   queue(W, c, p, i, w) { enqueue(W, c, p, i, w); }, unqueue(W, c, x) { c.wq.splice(whole(x, c.wq.length), 1); }, queueup(W, c, x) { whole(x, c.wq.length); if (x) c.wq.splice(x - 1, 0, ...c.wq.splice(x, 1)); },
   raze(W, c, p, i) { const t = W.sys[whole(p, W.sys.length)].tiles[whole(i, W.sys[p].tiles.length)]; if (t.o !== c.i || t.j) fail('Not yours'); t.b = null; deed(W, c, 'raze'); },
   train(W, c, k, i, n, at) {
