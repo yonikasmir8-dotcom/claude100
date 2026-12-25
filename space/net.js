@@ -1,6 +1,6 @@
 // Online play. One side runs the world (the Node server, or a player hosting a room) and sends only what changed.
 // shortcut: every client receives the whole world, so a modified client could look behind closed borders; filter chunks per player if play becomes competitive.
-const GROUP = 40, slim = v => JSON.stringify(v, (k, x) => typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x);
+const GROUP = 8, slim = v => JSON.stringify(v, (k, x) => typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x);
 // A cheap fingerprint of a strip of land, so that only strips that changed are written out again.
 // shortcut: 53 bits of hash; two different strips could in theory look alike, and the change would then wait for the next one.
 function stamp(l, a, z) {
@@ -28,10 +28,12 @@ class Mirror {
   put(k, json) {
     const v = JSON.parse(json), W = this.W, [a, b] = k.slice(1).split('.'), n = +a, land = () => W.sys[n] ||= { tiles: [] }; if (k !== 'z') this.got.add(k);
     if (k === 'z') this.need = v; else if (k === 'a') W.armies = v; else if (k === 'f') W.fleets = v; else if (k === 'o') this.o = v; else if (k[0] === 'm') W[k.slice(1)] = v;
-    else if (k[0] === 'c') (W.civs[n] ||= {})[b] = v; else if (k[0] === 's') Object.assign(land(), v[0]); else if (k[0] === 't') v.forEach((t, i) => { land().tiles[b * GROUP + i] = t; });
+    else if (k[0] === 'c') { (W.civs[n] ||= {})[b] = v; if (b === 's') this.index(n); } else if (k[0] === 's') Object.assign(land(), v[0]); else if (k[0] === 't') v.forEach((t, i) => { land().tiles[b * GROUP + i] = t; });
     if (this.o && (k === 'o' || !this.ready)) this.o.forEach((x, i) => { if (W.sys[i]) { W.sys[i].o = x[0]; W.sys[i].an = !!x[1]; } });
     return this.ready ||= !!this.need && this.got.size >= this.need;
   }
+  // c.s.at, who holds which territories, is not sent: it is worked out here the first time somebody asks.
+  index(n) { const W = this.W; let at; Object.defineProperty(W.civs[n].s, 'at', { configurable: true, get() { if (!at) { at = new Map(); W.sys.forEach((s, p) => { const l = []; if (s && s.o >= -1 && (s.o >= 0 || s.home)) s.tiles.forEach((t, i) => { if (t.o === n) l.push(i); }); if (l.length) at.set(p, l); }); } return at; } }); }
 }
 
 // ---- Browser transports. Each offers: me, code, send(name, args) → error or null, close(). ----
@@ -63,7 +65,7 @@ function linkWorker(w, start, on, me = 0) {
       if (shut) return;
       if (m.k === 'd') { for (const [k, v] of m.d) M.put(k, v); if (m.end && M.ready) { if (!whole) { whole = link; ok(link); } on.world?.(M.W); } }
       else if (m.k === 're') { const f = waits.get(m.id); waits.delete(m.id); f?.(m.out); }
-      else if (m.k === 'error') { console.error(m.text); if (!whole) { link.close(); no(Error('That world could not be opened.')); } on.error?.(m.text, m.stop); }
+      else if (m.k === 'error') { if (whole) console.error(m.text); else { link.close(); no(Error('That world could not be opened.')); } on.error?.(m.text, m.stop); }
     };
     w.onerror = e => { const t = e.message || 'The world stopped'; if (!whole) no(Error(t)); on.error?.(t, true); for (const f of waits.values()) f(t); waits.clear(); };
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', unseen);

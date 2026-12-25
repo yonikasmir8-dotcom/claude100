@@ -43,9 +43,9 @@ function sphere(f) {
 const DIFFS = [
   { n: 'Easy', t: 'The other peoples earn 30% less, plan badly and rarely start wars. Raiders are weak.', eco: .7, hand: 1, wit: .1, bold: .6, calm: 1200, gang: 0, rough: .6 },
   { n: 'Normal', t: 'Everyone has the same income and the same rules. They build well, look for weak neighbours, and may act together against the leader.', eco: 1, hand: 2, wit: .45, bold: 1, calm: 480, gang: .35, rough: 1 },
-  { n: 'Hard', t: 'Same income, better rulers. They answer the armies you field, strike when you are busy, bring their allies, and unite against the leader.', eco: 1, hand: 4, wit: .85, bold: 1.15, calm: 300, gang: .7, rough: 1.25 },
-  { n: 'Brutal', t: 'The best rulers, and they earn 15% more than you do. Wars start early and leagues form fast.', eco: 1.15, hand: 6, wit: 1, bold: 1.3, calm: 210, gang: 1, rough: 1.5 },
-  { n: 'Nightmare', t: 'The best rulers, 35% more income, war from the first villages on, and everyone hates a winner. Not meant to be fair.', eco: 1.35, hand: 8, wit: 1, bold: 1.5, calm: 120, gang: 1.4, rough: 1.9 },
+  { n: 'Hard', t: 'Same income, better rulers. They answer the armies you field, strike when you are busy, bring their allies, and unite against the leader. Raiders, free peoples and the great crises are a quarter stronger.', eco: 1, hand: 4, wit: .85, bold: 1.15, calm: 300, gang: .7, rough: 1.25 },
+  { n: 'Brutal', t: 'The best rulers, and they earn 15% more than you do. Wars start early, leagues form fast, and raiders and crises are half again as strong.', eco: 1.15, hand: 6, wit: 1, bold: 1.3, calm: 210, gang: 1, rough: 1.5 },
+  { n: 'Nightmare', t: 'The best rulers, 35% more income, war from the first villages on, raiders and crises nearly twice as strong, and everyone hates a winner. Not meant to be fair.', eco: 1.35, hand: 8, wit: 1, bold: 1.5, calm: 120, gang: 1.4, rough: 1.9 },
 ];
 const level = d => d === .7 ? 0 : d === 1.35 ? 2 : Number.isInteger(d) && DIFFS[d] ? d : 1; // worlds from before kept a number to multiply by
 // ---- World creation ----
@@ -257,7 +257,7 @@ function census(W) {
   for (const c of W.civs) c.s = { tiles: 0, lv: 0, l2: 0, l3: 0, work: 0, b: Object.fromEntries(Object.keys(BUILD).map(b => [b, 0])), air: {}, rs: 0, ley: 0, forest: 0, el: {}, worlds: 0, jobs: 0, army: 0, power: 0, fleet: 0, y: { fo: 0, ma: 0, cr: 0, en: 0, ex: 0, sci: 0, inf: 0, ae: 0 } };
   for (const c of W.civs) Object.defineProperty(c.s, 'at', { value: new Map(), enumerable: false }); // world -> own territories; rebuilt every second, never saved or sent
   // Worlds where nobody lives, builds or fights are only looked over now and then.
-  let live = lively.get(W); const all = !live || W.n % 32 === 0; if (all) lively.set(W, live = new Set(W.sys.keys())); for (const a of W.armies) live.add(a.p);
+  let live = lively.get(W); if (!live || Math.abs(W.n - live.full) >= 32) { lively.set(W, live = new Set(W.sys.keys())); live.full = W.n; } for (const a of W.armies) live.add(a.p);
   for (const p of [...live].sort((a, b) => a - b)) {
     const s = W.sys[p], n = {}; if (!s.tiles.length) { live.delete(p); continue; } let work = !!s.home;
     for (let i = 0; i < s.tiles.length; i++) {
@@ -502,8 +502,8 @@ function tick(W) {
   W.strikes = W.strikes.filter(s => s.eta > 0);
   for (const c of W.civs) if (!c.dead) produce(W, c, dt);
   if (W.n % 4 === 0) second(W); else if (W.n % 4 === 1) elements(W); else if (W.n % 4 === 3) logistics(W);
-  // A quarter of the peoples have their second in each tick, and fronts move every other second, so no tick carries everything.
-  for (const c of W.civs) if (!c.dead) { if (c.i % 4 === W.n % 4) life(W, c); if (c.i % 8 === W.n % 8) for (const p in c.plan) front(W, c, +p); }
+  // The counting tick stands alone; the peoples share the other three, and fronts move every other second, so no tick carries everything.
+  for (const c of W.civs) if (!c.dead) { if (c.i % 3 + 1 === W.n % 4) life(W, c); if (c.i % 8 === W.n % 8) for (const p in c.plan) front(W, c, +p); }
 }
 function produce(W, c, dt) {
   const active = c.q.slice(0, 3), speed = c.stall > 0 ? 0 : dt * (1 + c.s.b.shop * .55 + c.s.b.foundry * .2) * Math.max(.2, 1 + mod(c, 'fac')) / Math.max(1, active.length);
@@ -575,7 +575,7 @@ function life(W, c) {
     if (g && g.v(c.s) >= g.need) { give(c, g.give, COST(c.age)); c.goal++; msg(W, c, `Goal reached: ${g.n}.`, 'good'); }
     for (const p of c.gov) develop(W, c, p);
   }
-  if (c.ai && (c.think -= 1) <= 0) { c.think = 2; think(W, c); }
+  if (c.ai && (c.think -= 1) <= 0) { c.think = 2; try { think(W, c); } catch (e) { if (globalThis.STRICT) throw e; console.error(e); } } // one ruler's confusion must not stop the world
 }
 // ---- Raiders: in the first ages, bands from the wild come for the edges of a realm, and say so ----
 // c.rd: { p, i, g: their strength, till: when they arrive }. Soldiers standing there, the garrison and a fort all count.
@@ -821,7 +821,7 @@ function logistics(W) {
   }
   if (W.n % 16 !== 3) return; const live = W.civs.filter(c => !c.dead), drill = OUT(live.reduce((x, c) => x + c.age, 0) / live.length) * DIFFS[W.diff].rough; // free peoples learn from their neighbours
   for (const p of lively.get(W)) { const s = W.sys[p]; for (let i = 0; i < s.tiles.length; i++) { const t = s.tiles[i];
-    if (t.ra && (t.ra -= 4) <= 0) delete t.ra; if (t.o === NATIVE && !t.cp) { t.g0 ??= t.g; const m = t.g0 * drill; if (t.g < m) t.g = Math.min(m, t.g + m * .03); } if (t.o < 0) continue; if (t.rs) { const c = W.civs[t.o]; t.rs = Math.max(0, t.rs - .012 * OCCUPY[c.pol[OCCUPIED]].fade); if (!t.rs) t.cu = t.o; }
+    if (t.ra && (t.ra -= 4) <= 0) delete t.ra; if (t.o === NATIVE && !t.cp) { t.g0 ??= t.g; const m = t.g0 * drill; if (t.g < m * .85 && !W.armies.some(a => a.p === p && a.at === i)) t.g = Math.min(m, t.g + m * .25); } if (t.o < 0) continue; if (t.rs) { const c = W.civs[t.o]; t.rs = Math.max(0, t.rs - .012 * OCCUPY[c.pol[OCCUPIED]].fade); if (!t.rs) t.cu = t.o; }
     t.cut = s.f > 2 && atWar(W, W.civs[t.o]) && !map(t.o, p).has(i) ? 1 : 0;
   } }
 }
@@ -1040,14 +1040,14 @@ function admiral(W, c, foes, act) {
     if (s.o === WILD && orbitClear(W, f.at, c.i)) {
       if (s.tiles.some(t => t.j && t.j.o === c.i)) continue;
       const i = s.tiles.map((t, i) => i).filter(i => s.tiles[i].o === WILD && s.tiles[i].t).sort((a, b) => (TERR[s.tiles[b].t].y.fo || 0) - (TERR[s.tiles[a].t].y.fo || 0))[0];
-      if (has(c, claimCost(c, s.tiles[i], true))) { act('claim', f.at, i); continue; }
+      if (i !== undefined && has(c, claimCost(c, s.tiles[i], true))) { act('claim', f.at, i); continue; }
     }
     if (foes.length && !sum(f.c) && cargoCap(W, f) >= 2) { const a = W.armies.filter(a => a.o === c.i && a.p === f.at && !a.f && !a.path.length).sort((x, y) => sum(y.u) - sum(x.u))[0]; if (a && sum(a.u) > 3) act('load', f.id, a.id); }
     let best = null;
     for (const [p, d] of near(W, f.at, 5)) {
       const q = W.sys[p], bat = batteries(W, p), def = sum(W.fleets.filter(g => g.at === p && hostile(W, g.o, c.i)).map(g => fleetPower(W, g))) + sum(Object.entries(bat).filter(([o]) => hostile(W, +o, c.i)).map(([, n]) => n * 60));
       if (def * 1.2 > V) continue;
-      const v = (q.o === WILD ? 10 : q.o >= 0 && hostile(W, q.o, c.i) ? 14 : q.o === c.i ? (def ? 20 : 0) : -9) - d * 2.5 + Math.random() * 2; if (v > 2 && (!best || v > best[1])) best = [p, v];
+      const v = (q.o === WILD ? !q.tiles.length || q.tiles.some(t => t.o === WILD && t.t) ? 10 : -9 : q.o >= 0 && hostile(W, q.o, c.i) ? 14 : q.o === c.i ? (def ? 20 : 0) : -9) - d * 2.5 + Math.random() * 2; if (v > 2 && (!best || v > best[1])) best = [p, v];
     }
     if (best && best[0] !== f.at) act('fleet', f.id, best[0]);
     else { const big = W.fleets.filter(g => g.o === c.i && !g.g).sort((x, y) => fleetValue(y.s) - fleetValue(x.s))[0]; if (big && big.at !== f.at) act('fleet', f.id, big.at); }

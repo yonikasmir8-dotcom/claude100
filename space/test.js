@@ -3,11 +3,14 @@
 const PART = process.argv[2]; if (!PART) { Promise.all(['rules', 'battles', 'rooms'].map(p => new Promise(ok => require('child_process').spawn(process.execPath, [__filename, p], { stdio: 'inherit' }).on('exit', ok)))).then(l => { console.log(l.some(x => x) ? 'FAILED' : 'all ok'); process.exit(l.some(x => x) ? 1 : 0); }); } else {
 const assert = require('assert'), D = Object.assign({}, require('./data.js'), require('./paths.js'), require('./more.js'), require('./tales.js')), S = require('./sim.js'), B = require('./battle.js'), N = require('./net.js');
 Object.assign(globalThis, require('./war.js'));
-const GAMES = PART === 'games';
+const GAMES = PART === 'games'; globalThis.STRICT = true;
 const run = (W, s) => { for (const end = W.t + s; W.t < end && !W.over;) S.tick(W); };
 const world = o => S.newWorld({ seats: [{ n: 'Tester', f: 0 }], pace: 1, size: 60, ...o });
 const rich = c => { for (const k in c.r) c.r[k] = 1e9; };
 
+// The offline list of pictures in sw.js: 'art' writes it, 'rules' says when it is behind.
+{ const fs = require('fs'), path = require('path'), file = path.join(__dirname, 'sw.js'), root = path.join(__dirname, 'art'), l = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)).sort() : [], text = fs.readFileSync(file, 'utf8'), want = text.replace(/const ART = \[.*?\];/s, `const ART = [${l.map(f => `'${f}'`).join(', ')}];`);
+  if (PART === 'art') { fs.writeFileSync(file, want); console.log(l.length, 'pictures listed in sw.js'); } else if (PART === 'rules' && want !== text) console.log('sw.js does not list every picture. Run: node space/test.js art'); }
 if (PART === 'rules') {
 { // Hex spheres: right tile count, symmetric neighbours, twelve pentagons.
   for (const f of [2, 5, 13]) { const s = S.sphere(f); assert.equal(s.pts.length, 10 * f * f + 2); assert.equal(s.nb.filter(n => n.length === 5).length, 12); s.nb.forEach((n, i) => { assert.equal(new Set(n).size, n.length); n.forEach(j => assert(s.nb[j].includes(i))); assert.equal(s.corners[i].length, n.length); }); }

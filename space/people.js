@@ -23,13 +23,18 @@ const text_ = s => String(s ?? '').replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)
 const SHE = 'Dara Edda Gwen Inez Kira Mina Orla Petra Tove Ursa Yara'.split(' '), HE = 'Bram Cato Faro Hiro Leif Nils Rafe Zane'.split(' '), suits = (name, sex) => !sex || !(sex === 'f' ? HE : SHE).includes(name.split(' ')[0]);
 // Every picture made for an era; if none exists yet, the nearest era lends its own.
 function pool(e, ok) { for (const k of [e, e - 1, e + 1, e - 2, e + 2, e - 3, e + 3]) { const l = PAINTED.filter(p => p.e.includes(k) && ok(p)); if (l.length) return l; } return []; }
-// The face of a nation. Its own people's portrait comes first. The rest are dealt from a shuffled pack in seat order, so faces repeat only
-// when the pack runs out, the nations that share the first world come first, and a face changes only when its nation enters a new era.
+// The face of a nation. Its own people's portrait comes first; the rest go to whoever has none, you before the others and neighbours before strangers.
+// While the pack is small a nation rather borrows a face of another era than share one, and it keeps its face until it enters a new era itself.
+const faces = new Map(); let facesOf = '';
 function faceOf(c) {
-  const e = eraOf(c), all = typeof W !== 'undefined' && W?.civs ? W.civs : [c], own = f => PAINTED.find(p => p.p === f && p.e.includes(e)), mine = own(c.f); if (mine) return mine;
-  const here = all.map(d => d.f), world = typeof W !== 'undefined' && W?.sys?.[0]?.n || '', l = pool(e, p => !p.cmd && (p.p === undefined || !here.includes(p.p)));
-  const pack = l.map(p => [seed_(world + p.k), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]), turn = all.filter(d => d.i < c.i && !own(d.f)).length;
-  return pack[turn % pack.length];
+  const live = typeof W !== 'undefined' && W?.civs?.includes(c) ? W.civs : null, own = d => PAINTED.find(p => p.p === d.f && p.e.includes(eraOf(d))), gap = (p, e) => Math.min(...p.e.map(k => Math.abs(k - e)));
+  if (!live) return own(c) || (l => l[seed_('f' + c.f) % l.length])(pool(eraOf(c), p => !p.cmd && p.p === undefined));
+  const world = W.sys[0].n + W.sys.length; if (facesOf !== world) { facesOf = world; faces.clear(); } const mine = typeof me === 'number' ? me : -1;
+  if (faces.get(c.i)?.e !== eraOf(c)) for (const d of [...live].sort((a, b) => (b.i === mine) - (a.i === mine) || a.i - b.i)) {
+    const e = eraOf(d); if (faces.get(d.i)?.e === e) continue; faces.delete(d.i); const used = p => [...faces.values()].filter(x => x.p === p).length, taken = p => p.p !== undefined && live.some(x => x.f === p.p);
+    faces.set(d.i, { e, p: own(d) || PAINTED.filter(p => !p.cmd && !taken(p)).sort((a, b) => used(a) - used(b) || gap(a, e) - gap(b, e) || seed_(world + a.k) - seed_(world + b.k))[0] });
+  }
+  return faces.get(c.i).p;
 }
 // A stand-in commander for the head of state, so the small portrait and the large one show the same person.
 function leaderOf(c) {
@@ -37,9 +42,9 @@ function leaderOf(c) {
   return { id: `lead${c.i}`, n: `${l[s % l.length]} ${last[(s >>> 8) % last.length]}`, lead: 1, lv: 1, sc: [] };
 }
 function commanderArt(m, c) {
-  const boss = faceOf(c); if (m.lead) return [boss, 0];
-  const s = seed_(m.n + m.id), e = eraOf(c), all = pool(e, () => true), own = all.filter(p => p.cmd), l = own.length > 3 ? own : all.filter(p => p.cmd || p.p === undefined), rest = f => f.filter(p => p !== boss), fits = f => f.filter(p => suits(m.n, p.sex));
-  const n = [fits(rest(l)), rest(l), fits(rest(all)), rest(all), all].find(x => x.length) || []; return [n[s % n.length] || boss, s >>> 9 & 1];
+  const boss = faceOf(c); if (m.lead) return [boss, 0]; const busy = new Set([...faces.values()].map(x => x.p)); // a commander should not look like any head of state, while there are faces enough
+  const s = seed_(m.n + m.id), e = eraOf(c), all = pool(e, () => true), own = all.filter(p => p.cmd), l = own.length > 3 ? own : all.filter(p => p.cmd || p.p === undefined), rest = f => f.filter(p => p !== boss), fits = f => f.filter(p => suits(m.n, p.sex)), fresh = PAINTED.filter(p => !busy.has(p) && p.p === undefined);
+  const n = [fits(fresh.filter(p => p.e.includes(e))), fresh.filter(p => p.e.includes(e)), fits(fresh), fresh, fits(rest(l)), rest(l), rest(all), all].find(x => x.length) || []; return [n[s % n.length] || boss, s >>> 9 & 1];
 }
 // Old wounds, engraved on small brass studs along the frame. Order as in SCARS (war.js).
 const WOUNDS = ['one eye lost', 'an iron jaw', 'half a hand', 'a burned face', 'a limp', 'a voice like gravel', 'a missing ear', 'a scar from brow to chin'];
