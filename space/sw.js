@@ -1,6 +1,8 @@
 // Offline play: the newest copy when online, the saved copy when not.
-const CACHE = 'type-three-4', FILES = ['./', 'index.html', 'style.css', 'data.js', 'paths.js', 'more.js', 'tales.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js', 'models.js', 'gfx.js', 'panels.js', 'ui.js', 'three.min.js', 'manifest.webmanifest', 'icon.svg'];
-addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); skipWaiting(); });
+const CACHE = 'type-three-5', FILES = ['./', 'index.html', 'style.css', 'data.js', 'paths.js', 'more.js', 'tales.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js', 'simworker.js', 'models.js', 'gfx.js', 'panels.js', 'ui.js', 'three.min.js', 'manifest.webmanifest', 'icon.svg'];
+// Wanted, but the game still opens without them. Pictures not named here are kept the first time they are seen.
+const EXTRA = ['kit.css', 'screens.css', 'flags.js', 'people.js', 'tutorial.js'];
+addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => Promise.allSettled(EXTRA.map(f => c.add(f)))))); skipWaiting(); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('type-three-') && x !== CACHE).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.pathname.includes('/api/') || !(u.origin === location.origin || u.hostname.startsWith('fonts.'))) return;

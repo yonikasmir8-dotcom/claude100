@@ -2,36 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Type Three</title>
 <meta name="claude:search" content="A real-time civilisation megasim game that runs from the first farm to a galaxy-spanning Type III civilisation on the Kardashev scale. Continents on a 3D globe that unrolls into a flat map, twelve paths from machines and cyborgs to magic, gods and necromancy, focus trees, crossroads that close other futures, quests, war plans, division and ship designers, spies, peace treaties, and fleet battles across up to a thousand stars. Offline against AI nations or online with others, on phone or computer.">
-<meta name="theme-color" content="#170716">
+<meta name="theme-color" content="#0f1214">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="screens.css">
 </head>
 <body>
 <div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="ov" tabindex="0" role="application" aria-label="World view. Arrow keys move, plus and minus zoom."></canvas></div>
 
 <div id="hud" hidden>
-  <div id="top">
-    <div id="ageRow" class="row"><button id="age" data-tab="age"></button><div id="clock" role="group" aria-label="Speed"></div></div>
-    <button id="res" data-tab="stores" aria-label="Stores and exchange"></button>
+  <header id="strip" class="strip">
+    <button id="crest" data-tab="realm" data-tipf="nation"></button>
+    <button id="age" data-tab="age" data-tipf="age"></button>
+    <div id="res" role="group" aria-label="Stores"></div>
+    <div id="clock" role="group" aria-label="Speed"></div>
+  </header>
+  <div id="tray" class="plate" hidden></div>
+  <div id="atlas">
+    <span class="k-frame"><canvas id="mini" width="232" height="116" role="img" aria-label="Small map of this world. Press to go there."></canvas></span>
+    <div id="tools" role="group" aria-label="Map tools"></div>
   </div>
-  <button id="goal" data-tab="goal"></button>
-  <div id="aim" role="status" hidden></div>
-  <div id="alerts" hidden></div>
-  <div id="tools" role="group" aria-label="Map tools"></div>
-  <div id="toasts" role="status"></div>
-  <div id="bottom">
-    <section id="panel" hidden><header><h2 id="title"></h2><button id="shut" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="body"></div></section>
-    <nav id="nav"></nav>
+  <div id="right">
+    <div id="goal"></div>
+    <div id="alerts" role="group" aria-label="Needs an answer"></div>
+    <div id="side" aria-label="Outliner"></div>
   </div>
+  <div id="aim" class="plate lite" role="status" hidden></div>
+  <div id="low"><div id="toasts" role="status"></div><div id="dock"></div></div>
+  <section id="panel" class="plate" aria-labelledby="title" hidden><header><button id="back" class="bare" aria-label="Back to the map"><i class="ico s24 ico-back"></i></button><h2 id="title"></h2><div id="group" role="group" aria-label="In this part"></div><button id="shut" class="bare" aria-label="Close" data-tip="Close (Escape)"><i class="ico s20 ico-close"></i></button></header><div id="body" class="body"></div></section>
+  <div id="more" class="plate" hidden></div>
+  <nav id="nav" class="k-nav" aria-label="Screens"></nav>
 </div>
+<div id="say" role="status"></div>
 
-<div id="score" hidden><b id="meN"></b><span id="left" class="num"></span><b id="foeN" style="text-align:right"></b><div class="bar"><i id="meB"></i></div><span></span><div class="bar"><i id="foeB"></i></div></div>
-<div id="fight" hidden>
+<div id="score" class="plate lite" hidden><b id="meN"></b><span id="left" class="num"></span><b id="foeN"></b><div class="bar"><i id="meB"></i></div><span></span><div class="bar"><i id="foeB"></i></div></div>
+<div id="fight" class="plate" hidden>
   <div id="groups"></div>
   <div id="forms" role="group" aria-label="Formation" hidden></div>
   <div><button class="cool" id="salvo">Salvo<i></i></button><button class="cool" id="shield">Shields<i></i></button><button class="cool" id="rally" hidden>Rally<i></i></button><button id="free">Free fire</button></div>
@@ -42,10 +53,11 @@
   <div>
     <h1>Type Three</h1>
     <p id="wait" class="lead">Waking the world…</p>
-    <div id="menu" class="gap"></div>
+    <div id="menu"></div>
   </div>
 </main>
 <dialog id="dlg"></dialog>
+<div id="tipbox" class="plate lite" role="tooltip" hidden></div>
 <noscript>Type Three needs JavaScript and WebGL.</noscript>
 <script src="three.min.js"></script>
 <script src="data.js"></script>
@@ -59,7 +71,10 @@
 <script src="net.js"></script>
 <script src="models.js"></script>
 <script src="gfx.js"></script>
+<script src="flags.js"></script>
+<script src="people.js"></script>
 <script src="panels.js"></script>
 <script src="ui.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>

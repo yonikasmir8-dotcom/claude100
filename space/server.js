@@ -2,7 +2,10 @@
 // No dependencies. It serves the game and runs every room's world; clients only send commands, which sim.js validates.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), S = require('./sim.js'), N = require('./net.js');
 const PORT = +process.env.PORT || 8080, MAX_ROOMS = +process.env.MAX_ROOMS || 40, IDLE = 10 * 60e3, AWAY = 45e3;
-const FILES = { 'index.html': 'text/html', 'style.css': 'text/css', 'data.js': 'text/javascript', 'paths.js': 'text/javascript', 'more.js': 'text/javascript', 'tales.js': 'text/javascript', 'fate.js': 'text/javascript', 'war.js': 'text/javascript', 'sim.js': 'text/javascript', 'battle.js': 'text/javascript', 'net.js': 'text/javascript', 'models.js': 'text/javascript', 'gfx.js': 'text/javascript', 'panels.js': 'text/javascript', 'ui.js': 'text/javascript', 'three.min.js': 'text/javascript', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
+const KINDS = { html: 'text/html', css: 'text/css', js: 'text/javascript', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json', woff2: 'font/woff2' };
+const FILES = ['index.html', 'style.css', 'kit.css', 'screens.css', 'data.js', 'paths.js', 'more.js', 'tales.js', 'fate.js', 'war.js', 'sim.js', 'battle.js', 'net.js', 'simworker.js', 'models.js', 'gfx.js', 'flags.js', 'people.js', 'panels.js', 'tutorial.js', 'ui.js', 'three.min.js', 'sw.js', 'manifest.webmanifest', 'icon.svg'];
+// Pictures: any plain name under art/. The pattern has no room for a dot outside the ending, so nobody climbs out of the folder.
+const served = f => FILES.includes(f) || /^art(\/[\w-]+)+\.(webp|png|jpg|svg|json|woff2)$/.test(f);
 const rooms = new Map(), joins = new Map();
 const reply = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const oops = (code, text) => Object.assign(Error(text), { code });
@@ -15,7 +18,7 @@ setInterval(() => joins.clear(), 60e3).unref();
 const api = {
   async create(req, b) {
     limit(req); if (rooms.size >= MAX_ROOMS) throw oops(503, 'The server is full. Try again later');
-    const f = Number.isInteger(b.f) && b.f >= 0 && b.f < FACTIONS.length ? b.f : 0, size = [150, 400, 1000].includes(b.size) ? b.size : 400, diff = [.7, 1, 1.35].includes(b.diff) ? b.diff : 1, speed = [1, 2, 4].includes(b.speed) ? b.speed : 1, pace = [1, 3, 8, 20].includes(b.pace) ? b.pace : 3;
+    const f = Number.isInteger(b.f) && b.f >= 0 && b.f < FACTIONS.length ? b.f : 0, size = [150, 400, 1000].includes(b.size) ? b.size : 400, diff = level(b.diff), speed = [1, 2, 4].includes(b.speed) ? b.speed : 1, pace = [1, 3, 8, 20].includes(b.pace) ? b.pace : 3;
     const W = S.newWorld({ seats: [{ n: '', f }], size, diff, pace }); W.civs[0].ai = true; const me = S.takeSeat(W, b.name);
     let code; do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[crypto.randomInt(24)]).join(''); while (rooms.has(code));
     const r = { W, speed, seats: new Map(), seen: Date.now() }; rooms.set(code, r); return { code, me, token: seatIn(r, me) };
@@ -42,8 +45,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') return reply(res, 405, { error: 'Not allowed' });
     if (p === '/api/stream') return stream(req, res, u.searchParams);
     if (p === '/api/ping') return reply(res, 200, { type3: true });
-    const f = p === '/' ? 'index.html' : p.slice(1); if (!Object.hasOwn(FILES, f)) return reply(res, 404, { error: 'Not found' });
-    res.writeHead(200, { 'content-type': FILES[f], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); fs.createReadStream(path.join(__dirname, f)).on('error', () => res.destroy()).pipe(res);
+    const f = p === '/' ? 'index.html' : p.slice(1); if (!served(f)) return reply(res, 404, { error: 'Not found' });
+    fs.createReadStream(path.join(__dirname, f)).on('open', function () { res.writeHead(200, { 'content-type': KINDS[f.split('.').pop()], 'cache-control': f.startsWith('art/') ? 'max-age=3600' : 'no-cache', 'x-content-type-options': 'nosniff' }); this.pipe(res); }).on('error', () => res.headersSent ? res.destroy() : reply(res, 404, { error: 'Not found' }));
   } catch (e) { if (!e.code || e.code > 599 || typeof e.code !== 'number') console.error(e); if (!res.headersSent) reply(res, typeof e.code === 'number' ? e.code : 500, { error: typeof e.code === 'number' ? e.message : 'Something went wrong' }); }
 });
 let n = 0;

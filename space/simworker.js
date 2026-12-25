@@ -35,7 +35,7 @@
   };
   globalThis.onmessage = e => {
     const m = e.data; if (!Object.hasOwn(doing, m.k)) return; let out = null;
-    try { out = doing[m.k](m); if (m.k === 'cmd' || m.k === 'settle') show(); } catch (x) { oops(x); out = m.k === 'save' ? null : 'Something went wrong'; }
+    try { out = doing[m.k](m); if (W && /^(cmd|settle|speed|hold)$/.test(m.k)) show(); } catch (x) { oops(x); out = m.k === 'save' ? null : 'Something went wrong'; }
     if (m.id !== undefined) postMessage({ k: 're', id: m.id, out: out === undefined ? null : out });
   };
   setInterval(() => {

@@ -44,13 +44,18 @@ const ROLES = [
   { n: 'Siege', t: 'For walls and the people behind them.', w: { 2: 5, 0: 2, 9: 1 }, s: [3, 6, 5] }, { n: 'Wall', t: 'Digs in and stays.', w: { 9: 4, 0: 2, 11: 1, 2: 2 }, s: [12, 4, 7] },
   { n: 'Raiders', t: 'Fast, light, gone.', w: { 1: 3, 8: 4 }, s: [5, 6, 13] }, { n: 'Marines', t: 'Beaches, rivers, other people’s ports.', w: { 0: 3, 8: 2, 10: 1, 2: 1 }, s: [13, 5, 4] },
 ];
-function shape(c, r) {
-  const R = ROLES[r], n = slots(c), u = force(), l = Object.entries(R.w).filter(([k]) => !noUnit(c, +k)), tot = l.reduce((x, [, w]) => x + w, 0);
+function shape(c, r, answer) {
+  const R = ROLES[r], n = slots(c), u = force(), l = Object.entries(answer ? { ...R.w, ...answer } : R.w).filter(([k]) => !noUnit(c, +k)), tot = l.reduce((x, [, w]) => x + w, 0);
   if (!l.length) u[0] = n; else { for (const [k, w] of l) u[k] = Math.min(mostOf(+k), Math.floor(n * w / tot)); for (let i = 0; line(u) < n && i < 40; i++) { const k = +l[i % l.length][0]; if (u[k] < mostOf(k)) u[k]++; } }
   if (n > 3) { const top = Math.ceil(n / 5); for (const k of R.s.filter(k => !noUnit(c, k)).slice(0, 2)) u[k] = Math.min(2, top); if (c.main >= 0 && !noUnit(c, CHAMP0 + c.main)) u[CHAMP0 + c.main] = 1; }
   return u;
 }
 
+// The weights that answer what a neighbour fields, for shape(). Empty when they field a bit of everything.
+function answerTo(W, d, r) {
+  const k = [0, 0, 0]; for (const a of W.armies) if (a.o === d.i) kinds(a.u).forEach((n, g) => { k[g] += n; }); const n = k[0] + k[1] + k[2], w = { ...ROLES[r].w }, more = (u, x) => { w[u] = (w[u] || 0) + x; }; if (n < 2) return null;
+  if (k[1] / n > .32) more(9, 4); if (k[0] / n > .6) { more(2, 2); more(10, 2); } if (k[2] / n > .32) { more(1, 3); more(8, 2); } if ((d.s.air[d.home] || 0) > 1) more(11, 1); return w;
+}
 // ---- Tactics. Every army in a battle is using one. beats: the tactics it takes apart. ----
 // give and take scale damage dealt and suffered, org how fast it tires, wall how fast it brings walls down.
 const TACTICS = [
@@ -228,7 +233,7 @@ function carry(W, c, d, it) {
 function strike_(W, c, d, give, want) { for (const i of [...give, ...want].filter(i => i[0] === 'st')) carry(W, c, d, i); for (const i of give) if (i[0] !== 'st') carry(W, c, d, i); for (const i of want) if (i[0] !== 'st') carry(W, d, c, i); W.op[d.i][c.i] += 3; W.op[c.i][d.i] += 3; }
 const LINES = { yes: ['Done. Fetch the wax.', 'My clerks will complain. Sign it anyway.', 'Agreed, and quickly, before I think.'], no: ['You are asking me to be stupid in writing.', 'No. Come back with something real.', 'My grandmother drove a harder bargain, and she was fond of you.'] };
 function bargain(W, c, d, give, want) {
-  for (const l of [give, want]) if (!Array.isArray(l) || l.length > 6) fail('Bad value'); if (!give.length && !want.length) fail('The table is empty'); const no = barred(W, c, d, give, want); if (no) fail(no); if ((c.lastOffer || 0) > W.t - 3) fail('Give the envoys a moment'); c.lastOffer = W.t;
+  for (const l of [give, want]) if (!Array.isArray(l) || l.length > 6) fail('Bad value'); if (!give.length && !want.length) fail('The table is empty'); const no = barred(W, c, d, give, want); if (no) fail(no); if ((c.lastOffer ?? -99) > W.t - 3) fail('Give the envoys a moment'); c.lastOffer = W.t;
   if (!d.ai) { if (d.offers.filter(o => o.f === c.i).length > 2) fail('They have your letters already'); return void d.offers.push({ f: c.i, k: 'deal', g: give, w: want, till: W.t + 90 }); }
   if (verdict(W, c, d, give, want) >= 0) { strike_(W, c, d, give, want); msg(W, c, `${d.n}: “${pick(LINES.yes)}”`, 'good'); } else msg(W, c, `${d.n}: “${pick(LINES.no)}”`, 'bad');
 }
@@ -237,9 +242,43 @@ function demand(W, c, d, it) {
   const no = legal(W, d, c, it) || (['war', 'st', 'bomb'].includes(it[0]) ? 'You cannot demand that' : W.st[c.i][d.i] !== PEACE ? 'Only at peace' : (c.ult || 0) > W.t ? `Your envoys return in ${Math.ceil(c.ult - W.t)} s` : null); if (no) fail(no); c.ult = W.t + 60; c.bad += 3; W.op[d.i][c.i] -= 12;
   if (!d.ai) return void d.offers.push({ f: c.i, k: 'demand', g: [], w: [it], till: W.t + 60 });
   const fear = (might(c) / (might(d) + 1) - 1.3) * 60 - warlike(d) * 14 + (atWar(W, d) ? 20 : 0) + worth(W, d, c, it, false) * .35;
-  if (fear > 0) { carry(W, d, c, it); msg(W, c, `${d.n} gives way.`, 'good'); } else refuse(W, d, c);
+  if (fear > 0) yieldTo(W, d, c, it); else refuse(W, d, c);
 }
-function refuse(W, d, c) { c.cb[d.i] = W.t + 180; d.ws = Math.min(100, d.ws + 8); msg(W, c, `${d.n} refuses your ultimatum. You have a just cause for war.`, 'info'); msg(W, d, `You have refused ${c.n}. They may march.`, 'bad'); }
+// Giving way buys goodwill with the sender and costs the giver standing at home. d: who gives way.
+function yieldTo(W, d, c, it) { carry(W, d, c, it); W.truce[c.i][d.i] = W.truce[d.i][c.i] = Math.max(W.truce[c.i][d.i], W.t + 120); W.op[c.i][d.i] += 10; W.op[d.i][c.i] -= 8; d.sb = Math.max(0, d.sb - 4); d.ws = Math.max(0, d.ws - 6); msg(W, c, `${d.n} gives way.`, 'good'); }
+function snub(W, c, f, n) { W.op[f.i][c.i] -= n; msg(W, f, `${c.n} declines your offer.`, 'info'); }
+function refuse(W, d, c) { c.cb[d.i] = W.t + 180; W.op[c.i][d.i] -= 15; d.ws = Math.min(100, d.ws + 8); msg(W, c, `${d.n} refuses your ultimatum. You have a just cause for war.`, 'info'); msg(W, d, `You have refused ${c.n}. They may march.`, 'bad'); }
+// ---- What an answer really does. The answer is carried out on a copy and the two worlds are compared, so this can never say anything but the truth ----
+const RISKS = ['none', 'low', 'high', 'war'], REL = { 0: 'at peace', 1: 'at war', 2: 'bound by a pact', 3: 'allies' };
+const danger = (W, c, f) => { if (W.st[f.i][c.i] === 1) return 3; const x = covets(W, f, c); return x > 0 ? 2 : x > -.45 ? 1 : 0; };
+function shadow(W, worlds) { const { sys, hist, tale, fx, mn, ...rest } = W; return { ...structuredClone(rest), hist, mn, tale: [], fx: [], sys: sys.map((s, p) => worlds.includes(p) ? structuredClone(s) : s) }; }
+// offer: an entry of c.offers. → { res: { cr: −200, … }, op: change in what they think of you, risk: 'none' | 'low' | 'high' | 'war', was: the risk today, no: why it cannot be done, lines: [sentence, …] }
+function consequences(W, c, offer, yes) {
+  const like = o => o === offer || (o.f === offer.f && o.k === offer.k && o.till === offer.till), V = shadow(W, [...(offer.g || []), ...(offer.w || [])].filter(i => i[0] === 'land').map(i => i[1])), d = V.civs[c.i], f = W.civs[offer.f], g = V.civs[offer.f];
+  let x = d.offers.findIndex(o => o.f === offer.f && o.k === offer.k && o.till === offer.till); if (x < 0) x = d.offers.push(structuredClone(offer)) - 1;
+  const seen = d.msg.at(-1)?.id || 0, no = cmd(V, c.i, 'answer', [x, yes === true]), was = RISKS[danger(W, c, f)], res = {}, lines = []; if (no) return { res, op: 0, risk: was, was, no, lines: [no + '.'] };
+  for (const k in c.r) { const n = Math.round(d.r[k] - c.r[k]); if (n) { res[k] = n; lines.push(`${n > 0 ? 'You gain' : 'You pay'} ${Math.abs(n)} ${(RES[k] || k).toLowerCase()}.`); } }
+  for (const t of d.tech) if (!c.tech.includes(t)) lines.push(`You learn ${TECH[t].n}.`); for (const t of g.tech) if (!f.tech.includes(t)) lines.push(`They learn ${TECH[t].n}.`);
+  for (const x of V.tr) if (!W.tr.some(y => y.id === x.id) && (x.a === c.i || x.b === c.i)) lines.push(x.k === 'tribute' ? (x.b === c.i ? 'You pay them 8% of your income from now on.' : 'They pay you 8% of their income from now on.') : `${TREATY[x.k].n}: ${TREATY[x.k].t[0].toLowerCase() + TREATY[x.k].t.slice(1)}.`);
+  for (const [k, p, i] of [...(offer.g || []), ...(offer.w || [])]) if (k === 'land') { const a = W.sys[p].tiles[i].o, b = V.sys[p].tiles[i].o; if (a !== b) lines.push(b === c.i ? `You gain a territory on ${W.sys[p].n}.` : `You lose a territory on ${W.sys[p].n}.`); }
+  if (d.cm.length !== c.cm.length) lines.push('Your commander comes home.'); if (d.cell.length !== c.cell.length) lines.push('A prisoner goes home.');
+  for (const e of V.civs) if (e.i !== c.i && V.st[c.i][e.i] !== W.st[c.i][e.i]) lines.push(`You and ${e.n} are ${REL[V.st[c.i][e.i]]}.`); if (V.truce[c.i][f.i] > W.truce[c.i][f.i] && V.truce[c.i][f.i] > W.t) lines.push(`A truce holds for ${Math.round(V.truce[c.i][f.i] - W.t)} seconds.`);
+  const op = Math.round(V.op[f.i][c.i] - W.op[f.i][c.i]), sb = Math.round(d.sb - c.sb), ws = Math.round(d.ws - c.ws), risk = RISKS[danger(V, d, g)]; if (op) lines.push(`Relations ${op > 0 ? '+' : '−'}${Math.abs(op)}.`); if (sb) lines.push(`Stability ${sb > 0 ? '+' : '−'}${Math.abs(sb)}.`); if (ws) lines.push(`War support ${ws > 0 ? '+' : '−'}${Math.abs(ws)}.`);
+  if (g.cb[c.i] > W.t && !(f.cb[c.i] > W.t)) lines.push('They gain a just cause for war against you.'); if (risk !== was || risk === 'high') lines.push({ none: 'They have no wish to attack you.', low: 'War is unlikely, for now.', high: 'They are strong enough, and willing, to attack.', war: 'You are at war.' }[risk]);
+  return { res, op, risk, was, no: null, lines: lines.length ? lines : ['Nothing changes.'] };
+}
+// One sentence on why they are asking, from the state of the world.
+function because(W, offer) {
+  const f = W.civs[offer.f], c = W.civs.find(d => d.offers.some(o => o === offer || (o.f === offer.f && o.k === offer.k && o.till === offer.till))); if (!f || !c) return '';
+  const x = might(f) / (might(c) + 1), times = x >= 1.95 ? `${Math.round(x)} times` : x > 1.25 ? 'half again' : null, foes = W.civs.filter(d => !d.dead && d.i !== c.i && W.st[f.i][d.i] === 1), both = foes.find(d => W.st[c.i][d.i] === 1), op = W.op[f.i][c.i], first = (offer.g || [])[0], want = (offer.w || [])[0], poor = f.r.cr < c.r.cr;
+  if (offer.k === 'demand') return times ? `They count ${times} your strength and expect you to know it.` : poor ? 'Their treasury is emptier than yours, and they would rather take than trade.' : 'They want to see whether you will bend.';
+  if (offer.k === 'peace') return foes.length ? `They are also at war with ${foes[0].n} and cannot fight on two fronts.` : f.ww > 15 ? 'Their people are weary of this war.' : f.s.tiles < f.base ? 'They have lost ground and want to keep the rest.' : 'They see nothing more to win here.';
+  if (offer.k === 'pact' || offer.k === 'ally') return both ? `You share an enemy: ${both.n}.` : foes.length ? `They are at war with ${foes[0].n} and want a quiet border.` : op > 40 ? 'They count you among their friends.' : x < .8 ? 'You are the stronger, and they would rather stand beside you.' : 'They want no trouble on your side of the border.';
+  if ([first, want].some(i => i?.[0] === 'free')) return 'A prisoner is worth more at home than in a cell.';
+  if (first?.[0] === 'tech') return `They lack ${want?.[0] === 'tech' ? TECH[want[1]].n : 'what you have'} and know that you do not.`;
+  if (first?.[0] === 'treaty') { const k = first[1]; return k === 'grain' && f.rate.fo < 0 ? 'Their people eat more than they grow.' : k === 'trade' && poor ? 'Their treasury is thin, and yours is not.' : k === 'study' && f.tech.length < c.tech.length ? 'You know more than they do.' : ['nap', 'guard', 'pass'].includes(k) && foes.length ? `They are at war with ${foes[0].n} and want your border quiet.` : op > 25 ? 'They like dealing with you.' : 'Both sides would gain, and they have done the sums.'; }
+  return op > 25 ? 'They like dealing with you.' : 'They think this is a fair price.';
+}
 const infamy = b => b > 90 ? 'Monster' : b > 60 ? 'Hated' : b > 35 ? 'Feared' : b > 15 ? 'Distrusted' : b > 5 ? 'Watched' : 'Clean';
 
 // ---- The bomb ----
@@ -283,9 +322,10 @@ Object.assign(BUILD, { aegis: { n: ['', '', 'Interceptor field', 'Sky wall'], t:
 // ---- Leagues: too much infamy, and the neighbours start writing to each other ----
 function league(W) {
   const L = W.lg; if (L) { const v = W.civs[L.v]; if (v.dead || L.done && !L.m.some(i => W.st[i][L.v] === WAR)) { W.lg = null; return; } if (!L.done && W.t >= L.t) { L.done = 1; tell(W, `The League marches against ${v.n}.`, 'bad'); for (const i of L.m) if (!W.civs[i].dead && W.st[i][L.v] !== WAR) { for (const x of W.tr.filter(x => x === treaty(W, i, L.v, x.k))) W.tr = W.tr.filter(y => y !== x); W.truce[i][L.v] = W.truce[L.v][i] = 0; W.civs[i].cb[L.v] = W.t + 9; setWar(W, i, L.v); } } return; }
-  const v = W.civs.filter(c => !c.dead && c.bad > 60 && c.lord === null).sort((a, b) => b.bad - a.bad)[0]; if (!v || Math.random() > .04) return;
-  const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < 0 && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
-  W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
+  const G = DIFFS[W.diff].gang, big = W.top != null && W.t > 900 && G >= .35 ? W.civs[W.top] : null, l = W.civs.filter(c => !c.dead && c !== big && c.lord === null).map(might).sort((a, b) => b - a), tall = big && !big.dead && big.lord === null && might(big) > (l[0] || 0) * (2.4 - G * .6) ? big : null;
+  const v = W.civs.filter(c => !c.dead && c.bad > 60 - G * 15 && c.lord === null).sort((a, b) => b.bad - a.bad)[0] || tall; if (!v || Math.random() > .04 || (W.lgAt || 0) > W.t) return;
+  const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < (v === tall ? 25 : 0) && (v.adj?.[d.i] || d.age > 7 || Math.random() < .3) && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
+  W.lgAt = W.t + 900; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
 }
 
 // ---- Every second, for the world and for each people ----
@@ -308,7 +348,13 @@ function quarters(W, a, c, t) {
 // ---- How the other peoples use all of this ----
 function quartermaster(W, c, act) {
   if (c.age > 0 && Math.random() < .03) { const g = rnd(3), s = rnd(3), l = GEAR[s].o.map((o, i) => i).filter(i => (GEAR[s].o[i].age || 0) <= c.age); act('equip', g, s, l[Math.max(l.length - 2, 0) + rnd(Math.min(2, l.length))]); }
-  if (c.cp >= 4) for (const a of W.armies) if (a.o === c.i && a.f && Math.random() < .3) { const b = enemiesAt(W, a)[0], k = a.or < .3 ? 'rally' : b ? pick(['fire', 'feint', 'reserve', 'air', 'duel']) : null; if (k) { act('staff', a.id, k); break; } }
+  const wit = c.ai ? DIFFS[W.diff].wit : .7;
+  for (const a of W.armies) if (a.o === c.i && a.f && Math.random() < wit) { // officers who can read a battle answer the tactic they see
+    const foes = enemiesAt(W, a), foe = foes[0], t = W.sys[a.p].tiles[a.at]; if (!foe || foe.ta === undefined) continue;
+    if (c.cp >= 2 && a.or < .45 && armyPower(W, a) < sum(foes.map(b => armyPower(W, b))) * .45 && !(a.p === c.home && a.at === c.cap) && act('staff', a.id, 'smoke') === null) continue;
+    const l = TACTICS.map((_, k) => k).filter(k => TACTICS[k].beats.includes(foe.ta) && k !== 9 && !cannot(W, a, k, t)).sort((x, y) => TACTICS[y].give / TACTICS[y].take - TACTICS[x].give / TACTICS[x].take); if (l.length && a.ta !== l[0]) act('tactic', a.id, l[0]); else if (!l.length && a.s >= 0) act('tactic', a.id, null);
+  }
+  if (c.cp >= 4) for (const a of W.armies) if (a.o === c.i && a.f && Math.random() < .3 + wit * .4) { const b = enemiesAt(W, a)[0], k = a.or < .3 ? 'rally' : b ? pick(['fire', 'feint', 'reserve', 'air', 'duel']) : null; if (k) { act('staff', a.id, k); break; } }
   if (c.age < 6 || !c.s.b.silo) return;
   if (!c.atom && Math.random() < .008 * warlike(c)) act('atom'); const held = sum(c.nu); if (c.atom >= 100 && !c.nb && held < 2 + (c.age > 8 ? 1 : 0) && Math.random() < .02) { const l = BOMBS.map((_, k) => k).filter(k => BOMBS[k].age <= c.age); act('warhead', pick(l)); }
   if (held && Math.random() < .02) { const foe = W.civs.find(d => !d.dead && W.st[c.i][d.i] === WAR && !treaty(W, c.i, d.i, 'ban') && (broken(c) > .35 || d.shot > (c.shot || 0) || (warlike(c) > 1.35 && !d.nu.some(n => n > 0)))); if (foe) aimed(W, c, foe.i); }
@@ -351,7 +397,7 @@ function settleBattle(W, me, r) {
     if (r.fled) for (const id of r.sides[0].l) { const a = W.armies.find(a => a.id === id && a.o === me), to = a && sphere(s.f).nb[a.at].find(j => s.tiles[j].o === me); if (to !== undefined) { a.path = [to]; a.g = .4; a.ret = 1; } }
     census(W); return { won: r.won === 0 && !r.fled ? 1 : 0, lost: Math.round(mine_ * 100), theirs: Math.round(theirs * 100), fled: r.fled };
   }
-  const sides = [r.mine, r.foes].map((l, i) => W.fleets.filter(f => l.includes(f.id) && f.at === r.p && (f.o === me) === !i)), count = l => sum(l.map(f => sum(f.s.map(Math.ceil)))), was = sides.map(count);
+  const sides = [r.mine, r.foes].map((l, i) => W.fleets.filter(f => l.includes(f.id) && f.at === r.p)), count = l => sum(l.map(f => sum(f.s.map(Math.ceil)))), was = sides.map(count);
   sides.forEach((l, i) => { for (let k = 0; k < 6; k++) { const had = r.sides[i].s[k], q = had ? clamp(r.over[i][k] / had) * (r.fled && !i ? .9 : 1) : 0; for (const f of l) f.s[k] *= q; } });
   // Stations lost in the fight are gone from the ground too.
   [t => t.o === me, t => t.o >= 0 && hostile(W, t.o, me)].forEach((test, i) => { let gone = Math.round((r.sides[i].st || 0) - (r.over[i][6] || 0)); for (const t of s.tiles) if (gone > 0 && t.b === 'battery' && !t.j && test(t)) { t.b = null; gone--; } });
@@ -378,8 +424,8 @@ const WARS = {
 };
 // Fields that worlds saved before this file existed do not have.
 function enlistWorld(W) {
-  W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null;
-  for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
+  W.diff = level(W.diff); W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null;
+  for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; c.wq ||= []; c.ox ||= 0; c.rd ??= null; for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
   for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c); return W;
 }
-if (typeof module !== 'undefined') module.exports = { pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
+if (typeof module !== 'undefined') module.exports = { pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };

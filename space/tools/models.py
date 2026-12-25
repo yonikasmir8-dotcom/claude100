@@ -780,6 +780,34 @@ def marvels():
     m = new('w58'); y = pad(m, 1.5, '#8a8496', 24); m.cyl(0, y + .02, 0, 1.25, 1.25, .04, '#5f8a48', 24, bev=0); [m.box(x, y + 1.0, z, .1, 2, .1, '#6a5a9a', bev=0, rot=(z * -.0, 0, 0)) for x, z, a in around(6, 1.15)]; m.ring(0, y + 2, 0, 1.15, .06, '#6a5a9a', n=44, m=6); m.ring(0, y + 2, 0, 1.05, .02, '#d9c4ff', GLOW, 1.8, n=44, m=4); [m.ring(0, y + 2, 0, 1.15, .035, '#8a7ab8', n=48, m=5, rot=(P2, a, 0)) for a in (.0, 1.047, 2.094)]; m.cyl(0, y + .4, 0, .02, .02, .6, '#4c8a3a', 6, bev=0); m.ball(0, y + 1.15, 0, .7, .9, .7, '#cbb8f0', GLOW, .35, n=18); tube(m, [(0, y + .9, 0, .05, .05), (0, y + 1.1, 0, .13, .13), (0, y + 1.3, 0, .16, .16), (0, y + 1.42, 0, .02, .02)], '#ff9fc0', GLOW, 1.4, n=10); [leafy(m, x, y + .22, z, .36, .34, ['#4a7a30', '#a05a8a', '#6fa04a'][i % 3], i, 26, .3) for i, (x, z, a) in enumerate(around(7, .8, .3))]; [m.ball(x, y + .9 + (i % 3) * .35, z, .05, .05, .05, '#d9c4ff', GLOW, 1.8, n=5) for i, (x, z, a) in enumerate(around(9, .65))]
     return H
 
+# ---------------- skylines ----------------
+def cities(): # a whole town in one small model, for the view from high above: pale stone, dense at the heart, one silhouette per era
+    C = {}
+    for e in range(4):
+        m = C[f'city{e}'] = M(70 + e); r = m.r; n = (26, 46, 60, 46)[e]
+        for i in range(n):
+            q = (i + .5) / n; a = i * 2.39996; d = math.sqrt(q) * .98; x, z = math.cos(a) * d * 1.12, math.sin(a) * d * .9; in1 = (1 - q) ** 1.6; w = r.uniform(.1, .17) * (1 - .25 * q); t = r.choice((0, 0, 0, .5))
+            if e == 0: m.cyl(x, .06, z, w * .75, w * .7, .13, r.choice(('#cdb591', '#bfa27a')), 6, bev=0); m.cyl(x, .19, z, w * 1.0, 0, .17, r.choice(('#b8954f', '#a07c40')), 7, bev=0)
+            elif e == 1:
+                h = r.uniform(.12, .2) + in1 * .22; m.box(x, h / 2, z, w * 1.25, h, w * 1.05, r.choice(('#e8dcc2', '#d9caac', '#cfc3b0')), bev=0, rot=(0, t, 0)); m.hip(x, h, z, w * 1.2, w * .75, w * 1.0, r.choice(('#a4503a', '#8f4634', '#b5634a')), over=.012, ridge=.1)
+            elif e == 2:
+                h = r.uniform(.13, .24) + in1 * r.uniform(.25, .85); m.box(x, h / 2, z, w * 1.15, h, w * 1.1, r.choice(('#efe8da', '#dcd2c0', '#cdc6bb', '#c99f84')), bev=0, rot=(0, t, 0)); m.box(x, h + .012, z, w * .8, .03, w * .75, r.choice(('#8c8378', '#a4503a', '#b9b2a6')), bev=0, rot=(0, t, 0))
+            else:
+                h = r.uniform(.14, .26) + in1 * r.uniform(.4, 1.3); c = r.choice(('#f2f2ee', '#dfe4e8', '#e9e2d4'))
+                if i % 3: m.box(x, h / 2, z, w * 1.0, h, w * 1.0, c, bev=0, top=(.72, .72), rot=(0, t, 0))
+                else: m.cyl(x, h / 2, z, w * .6, w * .4, h, c, 8, bev=0); m.cyl(x, h + .06, z, w * .3, 0, .14, '#c9b27a', 6, bev=0)
+        if e == 0: m.box(0, .16, 0, .34, .3, .26, '#c9b08a', bev=0); m.hip(0, .3, 0, .34, .24, .26, '#a07c40', ridge=.6)
+        if e == 1:
+            for k in range(12): a = k / 12 * 6.2832; b = (k + .5) / 12 * 6.2832; m.cyl(math.cos(a) * 1.18, .15, math.sin(a) * .97, .065, .06, .3, '#cfc6b4', 7, bev=0); m.box(math.cos(b) * 1.15, .09, math.sin(b) * .94, .035, .17, .6, '#bfb6a4', bev=0, rot=(0, -b, 0))
+            m.box(0, .34, 0, .26, .68, .26, '#efe6d2', bev=0); m.cyl(0, .88, 0, .19, 0, .42, '#5c6f86', 8, bev=0); m.box(.24, .3, .1, .3, .5, .2, '#e8dcc2', bev=0); m.hip(.24, .55, .1, .3, .16, .2, '#a4503a', over=.015, ridge=.6)
+        if e == 2:
+            m.cyl(-.3, .2, .34, .24, .24, .36, '#efe8da', 14, bev=0); m.dome(-.3, .38, .34, .2, '#7fa39a', 1, n=12); m.cyl(-.3, .64, .34, .02, .01, .16, '#d8b45a', 5, bev=0)
+            for x, z, h in ((0, 0, 1.25), (.2, -.16, .98), (-.2, -.18, .85)): m.box(x, h / 2, z, .15, h, .15, '#e9e2d6', bev=0); m.box(x, h + .06, z, .09, .14, .09, '#dcd2c0', bev=0); m.cyl(x, h + .2, z, .012, .004, .22, STEEL, 4, bev=0)
+        if e == 3:
+            for x, z, h in ((0, 0, 2.0), (.26, .14, 1.5), (-.24, .2, 1.3), (.06, -.3, 1.15)): m.cyl(x, h * .42, z, .13, .05, h * .84, '#f4f4f0', 10, bev=0); m.cyl(x, h * .9, z, .05, 0, h * .3, '#d9c48c', 8, bev=0); m.ring(x, h * .5, z, .15, .02, '#cfd8e2', n=14, m=4)
+            for x, z in ((.62, .4), (-.66, -.25)): m.dome(x, .02, z, .2, '#dbe6ec', .8, n=12)
+    return C
+
 # ---------------- shading and packing ----------------
 def pack(m, few=False, rays=40): # few: cottage windows, not office blocks
     b = m.bm; b.normal_update(); hi = V((max(v.co.x for v in b.verts), max(v.co.y for v in b.verts), max(v.co.z for v in b.verts))); lo = V((min(v.co.x for v in b.verts), min(v.co.y for v in b.verts), min(v.co.z for v in b.verts))); size = (hi - lo).length
@@ -812,11 +840,12 @@ def pack(m, few=False, rays=40): # few: cottage windows, not office blocks
     data = struct.pack('<IIf', len(out), len(idx), top / 32000) + b''.join(struct.pack('<3h', *q[:3]) for q in out) + b''.join(struct.pack('<3b', *q[3:6]) for q in out) + b''.join(struct.pack('<4B', *q[6:]) for q in out)
     return data + bytes(-len(data) % 2) + struct.pack(f'<{len(idx)}H', *idx) if len(out) < 65536 else sys.exit('too many vertices'), len(idx) // 3
 FEW = {'h00', 'h01', 'h02', 'h03', 'h10', 'h11', 'h12', 'h13', 'shop0', 'shop1', 'fort0', 'fort1', 'fort2', 'temple2', 'field0', 'pier0', 'rig0', 'w3', 'w4', 'barracks0', 'dock0', 'crypt0', 'b1'}
-GROUPS = {'ships': ships, 'houses': houses, 'trees': trees, 'works': works, 'halls2': halls2, 'people': people, 'props': props, 'marvels': marvels}
+GROUPS = {'ships': ships, 'houses': houses, 'trees': trees, 'works': works, 'halls2': halls2, 'people': people, 'props': props, 'marvels': marvels, 'cities': cities}
 def make(group): return {k: pack(m, k in FEW) for k, m in GROUPS[group]().items()}
 if __name__ == '__main__':
-    R = {}
-    with Pool(4) as p:
-        for r in p.imap_unordered(make, GROUPS): R.update(r)
-    print(len(R), 'models', sum(v[1] for v in R.values()), 'triangles', sum(len(v[0]) for v in R.values()) // 1024, 'KB')
+    R = {}; only = sys.argv[1:] # names of groups to remake; the rest is kept from the last run
+    if only: R = {k: (base64.b64decode(v), 0) for k, v in __import__('re').findall(r'^"(\w+)": \'([^\']+)\'', open(HERE + '/../models.js').read(), 8)}
+    with Pool(2 if only else 4) as p:
+        for r in p.imap_unordered(make, only or GROUPS): R.update(r); print({k: v[1] for k, v in r.items()} if only else '')
+    print(len(R), 'models', sum(len(v[0]) for v in R.values()) // 1024, 'KB')
     with open(HERE + '/../models.js', 'w') as f: f.write('// Made by tools/models.py with Blender. Do not edit by hand.\nconst MODELS = {\n' + ''.join(f"{json.dumps(k)}: '{base64.b64encode(v[0]).decode()}',\n" for k, v in sorted(R.items())) + '};\nif (typeof module !== \'undefined\') module.exports = MODELS;\n')

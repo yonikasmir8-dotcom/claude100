@@ -31,7 +31,9 @@ function deal(W, c, age) {
 }
 function redeal(W, c) { c.deck.forEach((h, age) => { c.deck[age] = h.filter(([t]) => c.tech.includes(t) || !shutOut(c, TECH[t].p)); deal(W, c, age); }); if (c.res && !c.deck.some(h => h.some(x => x[0] === c.res))) c.res = null; }
 const cardOf = (c, t) => { const h = c.deck[TECH[t].age]; return h && h.find(x => x[0] === t); };
-const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1);
+// What neighbours already know is easier to learn: 4% off for each people you have met that has it, six at most. Alone on a world, everything takes 30% longer.
+const spread = (W, c, t) => { let n = 0; for (const d of W.civs) if (d !== c && n < 6 && d.tech.includes(t) && met(W, c.i, d.i)) n++; return n; };
+const techCost = (W, c, t) => TECH[t].cost * 1.7 * W.pace * (cardOf(c, t)?.[1] ? 1.4 : 1) * (1 - .04 * spread(W, c, t)) * (W.civs.some(d => met(W, c.i, d.i)) ? 1 : 1.3);
 function learn(W, c, t) {
   if (c.tech.includes(t)) return; const card = cardOf(c, t); c.tech.push(t); delete c.pr[t]; if (c.res === t) c.res = null;
   if (card && card[1] && !perk(c, card[1])) { c.pk.push(card[1]); msg(W, c, `Rare discovery: ${PERKS[card[1]][0]}. ${PERKS[card[1]][1]}`, 'good'); }
@@ -39,13 +41,13 @@ function learn(W, c, t) {
 }
 // What everything a people has become adds up to. Called by recalc().
 function character(W, c, put) {
-  for (const o of W.om) put(OMENS[o].fx); if (c.or !== null) put(ORIGINS[c.or].fx);
-  for (const r of c.rel) put(RELICS[r][1]); for (const l of c.leg) put(l[1]);
+  for (const o of W.om) put(OMENS[o].fx, 1, OMENS[o].n, 'Omens'); if (c.or !== null) put(ORIGINS[c.or].fx, 1, ORIGINS[c.or].n);
+  for (const r of c.rel) put(RELICS[r][1], 1, RELICS[r][0], 'Relics'); for (const l of c.leg) put(l[1], 1, l[0], 'Choices and tales');
   c.cnt = PATHS.map((_, p) => c.gain[p] || 0); for (const t of c.tech) c.cnt[TECH[t].p]++;
   const top = c.cnt.indexOf(Math.max(...c.cnt)); c.main = c.cnt[top] >= 3 ? top : -1;
-  for (const k in CONFLUX) if (c.cnt[parseInt(k[0], 16)] >= 4 && c.cnt[parseInt(k[1], 16)] >= 4) { put(CONFLUX[k][1]); if (!c.cx.includes(k)) { c.cx.push(k); msg(W, c, `Two paths meet: ${CONFLUX[k][0]}. ${fxText(CONFLUX[k][1])}.`, 'good'); } }
-  for (const t of customs(c)) put(t[1]);
-  c.fav.forEach((v, x) => { const G = GODS[W.gods[x]]; [30, 60, 90].forEach((n, i) => { if (v >= n) put(steps(G.fx[i], 1 + i * .4)); }); });
+  for (const k in CONFLUX) if (c.cnt[parseInt(k[0], 16)] >= 4 && c.cnt[parseInt(k[1], 16)] >= 4) { put(CONFLUX[k][1], 1, CONFLUX[k][0], 'Meeting paths'); if (!c.cx.includes(k)) { c.cx.push(k); msg(W, c, `Two paths meet: ${CONFLUX[k][0]}. ${fxText(CONFLUX[k][1])}.`, 'good'); } }
+  for (const t of customs(c)) put(t[1], 1, t[0], 'Traditions');
+  c.fav.forEach((v, x) => { const G = GODS[W.gods[x]]; [30, 60, 90].forEach((n, i) => { if (v >= n) put(steps(G.fx[i], 1 + i * .4), 1, G.n, 'Gods'); }); });
 }
 // ---- Identity ----
 const customs = c => c.et.flatMap((v, a) => { const l = ETHOS[a].tr[v > 0 ? 1 : 0]; return Math.abs(v) >= 70 ? l : Math.abs(v) >= 35 ? [l[0]] : []; });
@@ -213,11 +215,11 @@ function court(W, c, x) {
 // ---- The end of the quiet: one of the great crises, once somebody reaches the Stellar Age ----
 function crisis(W) {
   const K = W.cris, top = Math.max(...W.civs.filter(c => !c.dead).map(c => c.age));
-  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length); W.cris = { i, t: W.t }; const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * .7; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const rim = W.sys.map((s, p) => p).sort((a, b) => Math.hypot(W.sys[b].x, W.sys[b].y) - Math.hypot(W.sys[a].x, W.sys[a].y)); for (let k = 0; k < 6; k++) { const s = [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
+  if (!K) { if (top >= 9 && Math.random() < .01) { const i = rnd(CRISES.length); W.cris = { i, t: W.t }; const might_ = Math.max(80, ...W.civs.map(c => c.s.fleet)) * .7 * DIFFS[W.diff].rough; tell(W, `${CRISES[i].n}. ${CRISES[i].t}`, 'bad'); const rim = W.sys.map((s, p) => p).sort((a, b) => Math.hypot(W.sys[b].x, W.sys[b].y) - Math.hypot(W.sys[a].x, W.sys[a].y)); for (let k = 0; k < 6; k++) { const s = [4, 3, 2, 0, 0, 0]; s[CRISES[i].ship] += Math.max(1, Math.round(might_ / SHIPS[CRISES[i].ship].v)); W.fleets.push({ id: W.id++, o: WILD, at: rim[k * 5 % rim.length], path: [], g: 0, s, c: force(), cz: 1 }); } } return; }
   if (K.over || W.t % 5) return; const l = W.fleets.filter(f => f.cz);
   if (!l.length || W.t - K.t > 900) { K.over = 1; W.fleets = W.fleets.filter(f => !f.cz); tell(W, l.length ? `${CRISES[K.i].n}: it is over. Nobody is sure who won.` : `${CRISES[K.i].n}: it is over. You are all still here.`, 'good'); for (const c of W.civs) if (!c.dead) { c.r.inf += 60; relic(W, c); } return; }
   for (const f of l) {
-    const s = W.sys[f.at]; if (f.g || f.f) continue; if (s.tiles.length && s.o >= 0) { const i = rnd(s.tiles.length); touch(W, f.at, i, CRISES[K.i].el); s.tiles[i].g *= .5; if (s.tiles[i].l > 1 && Math.random() < .2) s.tiles[i].l--; }
+    const s = W.sys[f.at]; if (f.g || f.f) continue; if (s.tiles.length && s.o >= 0) { const i = rnd(s.tiles.length); touch(W, f.at, i, CRISES[K.i].el); s.tiles[i].g *= .5; const t = s.tiles[i], c = W.civs[t.o]; if (t.l > 1) { if (Math.random() < .35) t.l--; } else if (c && Math.random() < .3 && !(c.home === f.at && c.cap === i)) { Object.assign(t, { o: WILD, b: null, j: null, l: 0, g: 0 }); msg(W, c, `${CRISES[K.i].n}: a territory on ${s.n} has gone silent.`, 'bad', { p: f.at, i }); } }
     if (!f.path.length && Math.random() < .15) { const d = near(W, f.at, 14), to = [...d.keys()].find(p => p !== f.at && W.sys[p].o >= 0); f.path = to === undefined ? [pick(s.links)] : lanePath(W, f.at, to).slice(0, 4); }
   }
 }
@@ -233,14 +235,16 @@ function endings(W) {
 // ---- One second in the life of a people ----
 function fate(W, c) {
   crossroads(W, c); if (c.xr && W.t > c.xr.till) { decideCross(W, c); msg(W, c, 'You waited, so your council chose for you.', 'info'); }
-  questing(W, c); if (c.oo && c.ai) chooseOrigin(W, c, rnd(3)); if (c.age === 0 && !c.br.length && !c.bp) offerBranch(W, c);
-  if (W.n % 40 === 0) { c.fav.forEach((v, i) => { if (i !== c.pat || v < 0) c.fav[i] = v * .985; }); if (!atWar(W, c)) deed(W, c, 'peace', .4); if (c.s.ley) deed(W, c, 'ley', Math.min(1.5, c.s.ley * .2)); c.fav.forEach((v, i) => { if (v <= -40 && Math.random() < .12) { const l = []; W.sys[c.home].tiles.forEach((t, j) => { if (t.o === c.i) l.push(j); }); if (l.length) { const j = pick(l), G = GODS[W.gods[i]]; for (const k of around(W.sys[c.home].f, j, 1)) touch(W, c.home, k, G.ire); msg(W, c, `${G.n} has not forgiven you.`, 'bad', { p: c.home, i: j }); c.fav[i] += 4; } } }); }
+  questing(W, c); if (c.oo && c.ai && W.t > 20) chooseOrigin(W, c, rnd(3)); if (c.age === 0 && !c.br.length && !c.bp) offerBranch(W, c);
+  if (Math.floor(W.n / 4) % 10 === 0) { c.fav.forEach((v, i) => { if (i !== c.pat || v < 0) c.fav[i] = v * .985; }); if (!atWar(W, c)) deed(W, c, 'peace', .4); if (c.s.ley) deed(W, c, 'ley', Math.min(1.5, c.s.ley * .2)); c.fav.forEach((v, i) => { if (v <= -40 && Math.random() < .12) { const l = []; W.sys[c.home].tiles.forEach((t, j) => { if (t.o === c.i) l.push(j); }); if (l.length) { const j = pick(l), G = GODS[W.gods[i]]; for (const k of around(W.sys[c.home].f, j, 1)) touch(W, c.home, k, G.ire); msg(W, c, `${G.n} has not forgiven you.`, 'bad', { p: c.home, i: j }); c.fav[i] += 4; } } }); }
   if (perk(c, 'alchemy') && c.r.ae > 120) { c.r.ae -= .5; give(c, { cr: 1, ma: 1 }, COST(c.age)); } if (perk(c, 'usury')) c.r.cr *= 1.0008; if (perk(c, 'glory')) c.ww = 0;
   if (perk(c, 'terra') && Math.random() < .03) { const l = W.sys[c.home].tiles.filter(t => t.o === c.i && (t.t === 7 || t.t === 3)); if (l.length) pick(l).t = 1; }
 }
 // What an AI people does with all of this.
 function dream(W, c, act) {
-  if (Math.random() < .1) { const l = powersOf(c).filter(k => c.r.ae >= POWERS[k].ae && !(c.cd['*' + k] > W.t) && POWERS[k].tg !== 'ley'); if (l.length) { const k = pick(l), P = POWERS[k], s = W.sys[c.home], own = [], foe = []; if (P.tg) s.tiles.forEach((t, i) => { if (t.o === c.i) own.push(i); else if (t.o >= 0 && hostile(W, c.i, t.o)) foe.push(i); }); const list = P.tg === 'foe' ? foe : own; if (!P.tg) act('cast', k, 0, 0); else if (list.length) act('cast', k, c.home, pick(list)); } }
+  const wit = DIFFS[W.diff].wit; if (Math.random() < .06 + wit * .2) { const l = powersOf(c).filter(k => c.r.ae >= POWERS[k].ae && !(c.cd['*' + k] > W.t) && POWERS[k].tg !== 'ley'); if (l.length) { const k = pick(l), P = POWERS[k], s = W.sys[c.home], own = [], foe = []; if (P.tg) s.tiles.forEach((t, i) => { if (t.o === c.i) own.push(i); else if (t.o >= 0 && hostile(W, c.i, t.o)) foe.push(i); }); const list = P.tg === 'foe' ? foe : own; if (!P.tg) act('cast', k, 0, 0); else if (list.length) {
+    // Where it matters: on top of enemy soldiers, or under one's own.
+    const at = Math.random() < wit ? W.armies.filter(a => a.p === c.home && (P.tg === 'foe' ? hostile(W, a.o, c.i) : a.o === c.i) && list.includes(a.at)).sort((a, b) => (b.f ? 99 : 0) + armyPower(W, b) - (a.f ? 99 : 0) - armyPower(W, a))[0] : null; act('cast', k, c.home, at ? at.at : pick(list)); } } }
   if (c.r.inf > courtCost(c) * 2 && Math.random() < .15) { const P = sphere(W.sys[c.home].f).pts, l = W.mn.map((m, x) => x).filter(x => !W.mn[x].gone && W.mn[x].p === c.home).sort((a, b) => dot3(P[W.mn[b].at], P[c.cap]) - dot3(P[W.mn[a].at], P[c.cap])); if (l.length) act('court', l[0]); }
   if (c.pat === null && c.age > 0 && Math.random() < .1) act('patron', rnd(W.gods.length)); if (c.pat !== null && c.r.inf > ip(c, 90) && Math.random() < .1) act('worship', c.pat);
 }
@@ -254,4 +258,4 @@ const FATES = {
   patron(W, c, g) { whole(g, W.gods.length); if (c.pat === g) fail('Already your patron'); if (c.pat !== null && !pay(c, { inf: ip(c, 50) })) fail('Not enough influence'); if (c.pat !== null) c.fav[c.pat] = Math.max(-100, c.fav[c.pat] - 40); c.pat = g; favour(W, c, g, 10); recalc(W, c); },
   worship(W, c, g) { whole(g, W.gods.length); if ((c.wsh || 0) > W.t) fail('The rites take time'); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.wsh = W.t + 20; favour(W, c, g, 14); },
 };
-if (typeof module !== 'undefined') module.exports = { omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };
+if (typeof module !== 'undefined') module.exports = { omen, perk, around, seenTile, sight, remember, reveal, deal, redeal, cardOf, spread, techCost, learn, character, customs, shift, rename, ageName, unitName, wonderName, deed, favour, muster, relic, touch, elements, mourn, powersOf, canCast, cast, crossroads, offerBranch, vows, branchOpen, newAge, COUNT, questAsk, questAt, questing, courtCost, courtNeed, court, crisis, endings, fate, dream, dot3, FATES, shutOut, liking };

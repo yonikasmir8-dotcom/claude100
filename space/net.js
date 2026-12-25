@@ -3,7 +3,7 @@
 const GROUP = 40, slim = v => JSON.stringify(v, (k, x) => typeof x === 'number' && !Number.isInteger(x) ? +x.toPrecision(4) : x);
 // A cheap fingerprint of a strip of land, so that only strips that changed are written out again.
 // shortcut: 53 bits of hash; two different strips could in theory look alike, and the change would then wait for the next one.
-function print(l, a, z) {
+function stamp(l, a, z) {
   let h = 7, g = 11; const add = n => { h = Math.imul(h ^ n, 16777619); g = Math.imul(g, 31) + n | 0; };
   for (let i = a; i < z; i++) { const t = l[i]; for (const k in t) { const v = t[k]; add(k.charCodeAt(0) * 256 + k.charCodeAt(k.length - 1)); if (typeof v === 'number') add(v * 1024 | 0); else if (v) { const s = typeof v === 'string' ? v : JSON.stringify(v); for (let x = 0; x < s.length; x++) add(s.charCodeAt(x)); } } add(-1); }
   return (h >>> 0) * 2097152 + (g >>> 11);
@@ -16,7 +16,7 @@ function chunks(W) {
   civs.forEach((c, i) => { for (const k in c) put(`c${i}.${k}`, c[k]); });
   sys.forEach((s, p) => { const { tiles, o, an, ...info } = s; put('s' + p, [info, tiles.length]); 
     let old = strips.get(tiles); if (!old) strips.set(tiles, old = []);
-    for (let g = 0; g * GROUP < tiles.length; g++) { const z = Math.min(tiles.length, (g + 1) * GROUP), h = print(tiles, g * GROUP, z); if (!old[g] || old[g][0] !== h) old[g] = [h, slim(tiles.slice(g * GROUP, z))]; out.set(`t${p}.${g}`, old[g][1]); }
+    for (let g = 0; g * GROUP < tiles.length; g++) { const z = Math.min(tiles.length, (g + 1) * GROUP), h = stamp(tiles, g * GROUP, z); if (!old[g] || old[g][0] !== h) old[g] = [h, slim(tiles.slice(g * GROUP, z))]; out.set(`t${p}.${g}`, old[g][1]); }
   });
   put('z', out.size); return out;
 }
