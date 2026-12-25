@@ -58,6 +58,22 @@ function kids(a, b) {
 const mould = document.createElement('template');
 function set(el, h) { if (el._h === h) return false; el._h = h; mould.innerHTML = h; kids(el, mould.content); return true; }
 
+// ---- A row of tabs that may be wider than its place. It never starts in the middle of a word: the chosen one is brought into view, and an arrow over a fade says there is more ----
+// items: [[value, label, badge]]; badge: true for a dot, a number for a count. key: the name in ui.sub that it sets, or value => attributes. o.stick keeps it at the top of a screen.
+function strip(items, current, key, o = {}) {
+  const at = typeof key === 'function' ? key : v => `data-sub="${key}" data-v="${esc(v)}" id="t-${key}-${esc(v)}"`, arrow = (s, n) => `<button class="arr ${s}" data-ribbon="${s === 'l' ? -1 : 1}" tabindex="-1" aria-label="${n}">${icon('chevron', 20)}</button>`;
+  return `<div class="ribbon ${o.stick ? 'stick' : ''} ${o.cls || ''}" data-now="${esc(current)}"><div class="tabs" role="group">${items.map(([v, n, b]) => `<button class="bare" ${at(v)} aria-pressed="${v === current}">${n}${b ? b === true ? '<i class="pin"></i>' : `<i class="pin num">${b > 99 ? '99+' : b}</i>` : ''}</button>`).join('')}</div>${arrow('l', 'Earlier tabs')}${arrow('r', 'More tabs')}</div>`;
+}
+const ribbonEnds = r => { const t = r.firstElementChild, end = t.scrollWidth - t.clientWidth; r.toggleAttribute('data-l', t.scrollLeft > 4); r.toggleAttribute('data-r', t.scrollLeft < end - 4); };
+function ribbons(root) {
+  for (const r of root.querySelectorAll('.ribbon')) {
+    const t = r.firstElementChild, on = t.querySelector('[aria-pressed=true]');
+    if (r._now !== r.dataset.now || r._w !== t.clientWidth) { r._now = r.dataset.now; r._w = t.clientWidth; if (on) { const prev = on.previousElementSibling, a = on.offsetLeft, b = a + on.offsetWidth; if (b > t.clientWidth - 44 || a < t.scrollLeft + 44) t.scrollLeft = prev && b > t.clientWidth - 44 ? prev.offsetLeft - 40 : 0; if (on.offsetLeft + on.offsetWidth - t.scrollLeft > t.clientWidth) t.scrollLeft = a - 40; } }
+    ribbonEnds(r);
+  }
+}
+document.addEventListener('scroll', e => { const r = e.target.parentElement; if (r?.classList?.contains('ribbon')) ribbonEnds(r); }, true);
+
 // ---- Orders ----
 async function act(name, ...args) {
   const e = net ? await net.send(name, args) : solo ? await solo.send(name, args) : cmd(W, me, name, args);
@@ -242,8 +258,8 @@ function screen() {
   let p = null; try { p = tab && PANELS[tab] ? PANELS[tab]() : null; } catch (x) { console.error(x); p = ['Something is wrong', '<p>This screen could not be drawn. Close it and try again.</p>']; }
   if (tab && !p) { tab = null; pickNone(); } const el = $('panel'); el.hidden = !p; const size = !p ? '' : p[2] === true ? 'wide' : p[2] || (CARDS_ON_MAP.includes(tab) ? 'card' : ''); document.body.dataset.panel = size || (p ? 'drawer' : ''); GFX.rest?.(size === 'full'); if (!p) { drawn = ''; return; }
   const key = tab + (ui.sub[tab] || ''), fresh = drawn !== key, l = GROUPS[groupOf(tab)]; el.className = 'plate ' + size; set($('title'), p[0]);
-  set($('group'), l && l.length > 1 && groupOf(tab) !== 'more' ? l.filter(offered).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join('') : '');
-  set($('first'), ui.first && ui.first[0] === key ? `<p>${ui.first[1]}</p><button class="bare" data-act="gotIt" aria-label="Understood">${icon('check')}</button>` : ''); set($('body'), `<div class="gap">${p[1]}</div>`); if (fresh) { drawn = key; $('body').scrollTop = 0; const n = $('body').querySelector('.node.now, .node.k-sel'), tr = n && n.closest('[data-pan]'); if (tr) { tr.scrollTop = n.offsetTop - (narrow() ? 10 : tr.clientHeight / 2 - 60); tr.scrollLeft = n.offsetLeft - tr.clientWidth / 2 + 60; } for (const on of $('body').querySelectorAll('.tabs [aria-pressed=true]')) on.parentElement.scrollLeft = on.offsetLeft - 90; }
+  set($('group'), l && l.length > 1 && groupOf(tab) !== 'more' ? strip(l.filter(offered), tab, v => `data-tab="${v}"`) : '');
+  set($('first'), ui.first && ui.first[0] === key ? `<p>${ui.first[1]}</p><button class="bare" data-act="gotIt" aria-label="Understood">${icon('check')}</button>` : ''); set($('body'), `<div class="gap">${p[1]}</div>`); if (fresh) { drawn = key; $('body').scrollTop = 0; const n = $('body').querySelector('.node.now, .node.k-sel'), tr = n && n.closest('[data-pan]'); if (tr) { tr.scrollTop = n.offsetTop - (narrow() ? 10 : tr.clientHeight / 2 - 60); tr.scrollLeft = n.offsetLeft - tr.clientWidth / 2 + 60; } for (const on of $('body').querySelectorAll('.tabs [aria-pressed=true]')) if (!on.closest('.ribbon')) on.parentElement.scrollLeft = on.offsetLeft - 90; } ribbons(el);
 }
 function refresh(part) {
   if (!W || battle || !$('start').hidden) return; const c = civ(); if (!c || !c.s) return; if (!c.s.at) lands(W); if (held) return;
@@ -398,7 +414,7 @@ const toView = () => { pickNone(); tab = null; const c = civ(); if (GFX.at === '
 function nav(g) { if (g === 'view') { moreOpen = false; return toView(); } if (g === 'more') { moreOpen = !moreOpen; return refresh(0); } if (tab && groupOf(tab) === g) { tab = null; moreOpen = false; return refresh(); } const h = home(g); if (h) open(h); }
 document.addEventListener('click', e => { if (pressed) { pressed = false; e.stopPropagation(); e.preventDefault(); } }, true); // the end of a long press is not a press
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.disabled) { if (moreOpen && !e.target.closest('#more')) { moreOpen = false; refresh(0); } return; } const d = b.dataset;
+  const b = e.target.closest('button'); if (b?.dataset.ribbon) { const t = b.parentElement.firstElementChild; return t.scrollBy({ left: b.dataset.ribbon * t.clientWidth * .7, behavior: 'smooth' }); } if (!b || b.disabled) { if (moreOpen && !e.target.closest('#more')) { moreOpen = false; refresh(0); } return; } const d = b.dataset;
   if (d.unit) { const id = +d.unit, has = sel.armies.includes(id); sel = { armies: e.shiftKey || e.ctrlKey || e.metaKey ? has ? sel.armies.filter(x => x !== id) : [...sel.armies, id] : has && sel.armies.length === 1 ? [] : [id] }; tab = sel.armies.length && !narrow() ? 'army' : null; Snd.play('tap'); refresh(); }
   else if (d.act) { const a = JSON.parse(d.args || '[]'), n = d.act; LOCAL[n] ? LOCAL[n](...a) : act(n, ...a); }
   else if (d.nav) nav(d.nav); else if (d.tab) open(d.tab); else if (d.speed) setSpeed(+d.speed);

@@ -1,6 +1,6 @@
 // War and words: the wider army roster, equipment, battle tactics, staff orders, named rivals, treaties, deals and the bomb.
 // Like fate.js it is called by sim.js and uses its helpers.
-if (typeof module !== 'undefined') Object.assign(globalThis, require('./fate.js'));
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./fate.js'), { PAINTED: require('./people.js').PAINTED }); // of people.js only the list of paintings is wanted here
 
 // ---- The roster beyond the first eight. line: fights in the line. g: 0 on foot, 1 mounted, 2 guns ----
 UNITS.forEach((U, k) => { if (k < LINE) { U.line = 1; U.g = k; } });
@@ -112,6 +112,7 @@ const RANKS = ['Green', 'Tried', 'Hardened', 'Veteran', 'Legendary'], rankOf = a
 const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 function enlist(c, a, name) { c.dn = (c.dn || 0) + 1; a.n = `${ordinal(c.dn)} ${name}`.slice(0, 26); a.full = [...a.u]; return a; }
 function won(W, a, foes, t) {
+  if (foes.length) mile(W, W.civs[a.o], 'battle', `${a.n || 'Your army'} wins ${placeName(W, a.p, a.at)}`, { p: a.p, i: a.at });
   a.w = (a.w || 0) + 1; if (![2, 5, 9].includes(a.w)) return; const has_ = a.h || [], c = W.civs[a.o];
   const h = [a.sea ? 5 : -1, a.sd > 1 ? 2 : -1, t.t === 2 || t.t === 6 ? 4 : -1, foes.length && armyPower(W, a) < sum(foes.map(b => armyPower(W, b))) ? 3 : -1, t.o === a.o ? 0 : 1].find(x => x >= 0 && !has_.includes(x)); if (h === undefined) return;
   a.h = [...has_, h]; msg(W, c, `${a.n || 'An army'} ${HONOURS[h][2]} and is named “${HONOURS[h][0]}”.`, 'good', { p: a.p, i: a.at });
@@ -136,8 +137,34 @@ function staff(W, c, a, k) {
   if (k === 'feint') for (const b of foes) { b.ta = 0; b.lk = W.t + 12; }
   if (k === 'reserve') { const n = Math.min(c.mp, line(a.u) * .2), l = line(a.u); c.mp -= n; a.u = a.u.map((x, i) => UNITS[i].line ? x * (1 + n / l) : x); a.or = Math.min(1, a.or + .1); }
   if (k === 'smoke') { const to = sphere(W.sys[a.p].f).nb[a.at].find(j => W.sys[a.p].tiles[j].o === a.o && !W.armies.some(b => b.p === a.p && b.at === j && hostile(W, b.o, a.o))); if (to === undefined) { c.cp += O.cp; fail('There is nowhere to go'); } a.path = [to]; a.g = .4; a.ret = 1; }
-  if (k === 'duel') { const b = foes.find(b => leader(W.civs[b.o], 'p', a.p)), m = leader(c, 'p', a.p), n = leader(W.civs[b.o], 'p', a.p), up = Math.random() * (m.lv + 1.5) > Math.random() * (n.lv + 1.5), [x, y, X, Y] = up ? [m, n, a, b] : [n, m, b, a]; tell(W, `${named(x)} beat ${named(y)} in single combat before both armies.`, 'info', { p: a.p, i: a.at }); X.or = Math.min(1, X.or + .3); for (const q of W.armies) if (q.p === a.p && q.at === a.at && q.o === Y.o) q.or *= .55; drillUp(W, W.civs[X.o], x, 1.2); scar(y); grudge(y, X.o); }
+  if (k === 'duel') { const b = foes.find(b => leader(W.civs[b.o], 'p', a.p)), m = leader(c, 'p', a.p), n = leader(W.civs[b.o], 'p', a.p), up = Math.random() * (m.lv + 1.5) > Math.random() * (n.lv + 1.5), [x, y, X, Y] = up ? [m, n, a, b] : [n, m, b, a]; tell(W, `${named(x)} beat ${named(y)} in single combat before both armies.`, 'info', { p: a.p, i: a.at }); X.or = Math.min(1, X.or + .3); for (const q of W.armies) if (q.p === a.p && q.at === a.at && q.o === Y.o) q.or *= .55; drillUp(W, W.civs[X.o], x, 1.2); chron(W, x, 'win', { p: a.p, i: a.at, f: Y.o, x: named(y) }); chron(W, y, 'wound', { x: scar(y), p: a.p, i: a.at, f: X.o }); grudge(y, X.o); }
 }
+
+// ---- Faces: m.face is the key of a painting (PAINTED in people.js), given once and kept for life, whoever they serve ----
+const WOMEN = 'Dara Edda Gwen Inez Kira Mina Orla Petra Tove Ursa Yara'.split(' '), MEN = 'Bram Cato Faro Hiro Leif Nils Rafe Zane'.split(' '), nameSuits = (n, sex) => !sex || !(sex === 'f' ? MEN : WOMEN).includes(n.split(' ')[0]);
+const staffOf = W => [...W.civs.flatMap(c => c.dead ? [] : c.cm.map(m => [m, c.i])), ...W.civs.flatMap(c => c.cell.map(x => [x.m, c.i])), ...W.grave.map(g => [g.m, g.o])];
+// The painting that fits best: seen nowhere among peoples who can meet, near in era, an officer before a ruler. A shared face is worse than one of another era.
+function newFace(W, c, name) {
+  if (typeof PAINTED === 'undefined') return undefined; const e = era(c.age), n = {}; for (const [m, o] of staffOf(W)) if (m.face) n[m.face] = (n[m.face] || 0) + (o === c.i ? 900 : W.civs[o].who ? 400 : W.civs[o].home === c.home || c.age > 7 ? 100 : 8);
+  const cost = p => (n[p.k] || 0) + [0, 5, 20, 60][Math.min(...p.e.map(k => Math.abs(k - e)))] + (p.cmd ? 0 : 3) + Math.random(); return PAINTED.filter(p => p.p === undefined && (!name || nameSuits(name, p.sex))).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
+}
+// Officers of worlds saved before faces were kept go on looking exactly as they did: the choice people.js made in that release, over the paintings of that release.
+// key, eras, sex, c: an officer, a number: painted for that people
+const FACES1 = 'cmdr-e0-01 0fc|cmdr-e0-02 0mc|cmdr-e1-01 1fc|cmdr-e1-02 1mc|cmdr-e2-01 2fc|cmdr-e2-02 2mc|cmdr-e3-01 3fc|cmdr-e3-02 3fc|early-clan-leader 0f|industrial-statesman 2m|leader-e0-02 0m|leader-e0-03 0f|leader-e0-04 0m|leader-e1-01 1f|leader-e1-02 1m|leader-e1-03 1m|leader-e1-04 1f|leader-e1-05 1f|leader-e1-06 1m|leader-e2-02 2m|leader-e2-03 2f|leader-e3-01 3f|leader-e3-02 3f|leader-e3-03 3-|orchard-director 23m 21|veyran-envoy 3f 4'.split('|').map(s => { const [k, x, p] = s.split(' '); return { k, e: x.match(/\d/g).map(Number), sex: x.includes('f') ? 'f' : x.includes('m') ? 'm' : '', cmd: x.endsWith('c'), p: p && +p }; });
+function oldFaces(W) {
+  const hash = s => { let h = 2166136261; for (const x of s) h = Math.imul(h ^ x.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); return (h ^ h >>> 13) >>> 0; }, gap = (p, e) => Math.min(...p.e.map(k => Math.abs(k - e)));
+  const world = W.sys[0].n + W.sys.length, mine = W.civs.findIndex(c => c.who), boss = new Map(), taken = p => p.p && W.civs.some(c => c.f === p.p);
+  for (const d of [...W.civs].sort((a, b) => (b.i === mine) - (a.i === mine) || a.i - b.i)) { const e = era(d.age), used = p => [...boss.values()].filter(x => x === p).length; boss.set(d.i, FACES1.find(p => p.p === d.f && p.e.includes(e)) || FACES1.filter(p => !p.cmd && !taken(p)).sort((a, b) => used(a) - used(b) || gap(a, e) - gap(b, e) || hash(world + a.k) - hash(world + b.k))[0]); }
+  return (m, c) => { const near = g => FACES1.filter(p => !p.p && gap(p, era(c.age)) <= g).sort((a, b) => b.cmd - a.cmd), b = boss.get(c.i), l = [near(0), near(1)].map(l => l.filter(p => nameSuits(m.n, p.sex))).find(l => l.some(p => p !== b)) || near(0), s = m.no ?? hash(m.n + m.id), p = l[s % l.length]; return (p === b ? l[(s + 1) % l.length] : p).k; };
+}
+// What a commander has lived through, oldest first: k is win, lose, wound (x: place in SCARS), taken, back, title (x), turned, freed, meet, take (x: the capital). f: the other people. x of win and lose: their commander.
+const LOG = 12;
+function chron(W, m, k, d = {}) { const l = m.log ||= []; l.push({ t: Math.round(W.t), k, ...d }); if (l.length > LOG) l.splice(l.findIndex(x => !['title', 'take'].includes(x.k)), 1); }
+
+// ---- Milestones: W.mile = [{ k, t, c, x, n? }], each once for a player's people, and once for the world where the whole world hears of it ----
+// Of one people: age (n: which), war, battle, ground (first land taken by force), colony, wonder, contact (n: 0 neighbours, 1 another star), capital, league. Of the world: atom, nuke, crisis, saved or lost (how a crisis ended), loom (n: stage).
+const HEARD = ['atom', 'nuke', 'crisis', 'saved', 'lost', 'loom'];
+function mile(W, c, k, x, d = {}) { if (!HEARD.includes(k) && !c?.who) return; const o = c ? c.i : -1; if (W.mile.some(m => m.k === k && m.n === d.n && (HEARD.includes(k) || m.c === o))) return; W.mile.push({ k, t: Math.round(W.t * 4) / 4, c: o, x, ...d }); }
 
 // ---- Rivals. Commanders remember who beat them, and come back changed ----
 const SCARS = ['one eye', 'a jaw of iron', 'half a hand', 'a burned face', 'a limp', 'a voice like gravel', 'a missing ear', 'a scar from brow to chin'];
@@ -148,25 +175,25 @@ const SAY = {
   lose: ['This is not over. Ask anyone I have buried.', 'Keep the ground. I am keeping the grudge.', 'You have taken an army from me. You have not taken me.', 'I will learn from this. You will hate what I learn.'],
   back: ['They told you I was dead. They told me too.', 'The grave was cold and the company poor.', 'Did you check? You should have checked.'],
 };
-const named = m => m.n + (m.ti ? ` “${m.ti}”` : ''), scar = m => { const l = SCARS.map((_, i) => i).filter(i => !(m.sc || []).includes(i)); if (l.length) m.sc = [...(m.sc || []), pick(l)]; }, grudge = (m, o, n = 1) => { m.vs = { ...m.vs, [o]: Math.max(0, (m.vs?.[o] || 0) + n) }; };
+const named = m => m.n + (m.ti ? ` “${m.ti}”` : ''), scar = m => { const l = SCARS.map((_, i) => i).filter(i => !(m.sc || []).includes(i)); if (l.length) m.sc = [...(m.sc || []), pick(l)]; return m.sc?.at(-1); }, grudge = (m, o, n = 1) => { m.vs = { ...m.vs, [o]: Math.max(0, (m.vs?.[o] || 0) + n) }; };
 const hates = (m, o) => m && m.vs ? Math.min(3, m.vs[o] || 0) : 0;
 const say = (W, m, from, to, k, at) => msg(W, W.civs[to], `${named(m)}: “${pick(SAY[k])}”`, 'foe', { ...at, m: m.id, f: from });
-function greet(W, a, b) { if (!b) return; const n = leader(W.civs[b.o], 'p', a.p); if (n && hates(n, a.o) && !(n.sp > W.t)) { n.sp = W.t + 150; say(W, n, b.o, a.o, 'meet', { p: a.p, i: a.at }); } }
+function greet(W, a, b) { if (!b) return; const n = leader(W.civs[b.o], 'p', a.p); if (n && hates(n, a.o) && !(n.sp > W.t)) { n.sp = W.t + 150; chron(W, n, 'meet', { p: a.p, i: a.at, f: a.o }); say(W, n, b.o, a.o, 'meet', { p: a.p, i: a.at }); } }
 // One side has just lost an army, or seen it run.
 function clash(W, loser, winner, p, i, dead) {
   const L = W.civs[loser], V = W.civs[winner], ml = leader(L, 'p', p), mw = leader(V, 'p', p); if (!V || !L || V.dead || L.dead) return;
   if (mw && !(mw.ct > W.t)) {
-    mw.ct = W.t + 25; mw.w = (mw.w || 0) + 1; grudge(mw, loser); drillUp(W, V, mw, dead ? .8 : .3); if (Math.random() < .5) say(W, mw, winner, loser, 'win', { p, i });
-    if (mw.vs[loser] >= 2 && !mw.ti) { mw.ti = pick(TITLES).replace('%', FACTIONS[L.f].cap); tell(W, `${mw.n} of ${V.n} is now called ${mw.ti}.`, 'info', { p, i }); }
+    mw.ct = W.t + 25; mw.w = (mw.w || 0) + 1; grudge(mw, loser); chron(W, mw, 'win', { p, i, f: loser, ...(ml && { x: named(ml) }) }); drillUp(W, V, mw, dead ? .8 : .3); if (Math.random() < .5) say(W, mw, winner, loser, 'win', { p, i });
+    if (mw.vs[loser] >= 2 && !mw.ti) { mw.ti = pick(TITLES).replace('%', FACTIONS[L.f].cap); chron(W, mw, 'title', { p, i, f: loser, x: mw.ti }); tell(W, `${mw.n} of ${V.n} is now called ${mw.ti}.`, 'info', { p, i }); }
   }
-  if (!ml || ml.dt > W.t) return; ml.dt = W.t + 25; ml.l = (ml.l || 0) + 1; grudge(ml, winner); if (!dead) return;
+  if (!ml || ml.dt > W.t) return; ml.dt = W.t + 25; ml.l = (ml.l || 0) + 1; grudge(ml, winner); chron(W, ml, 'lose', { p, i, f: winner, ...(mw && { x: named(mw) }) }); if (!dead) return;
   const x = Math.random();
-  if (x < .3) { L.cm = L.cm.filter(m => m !== ml); ml.at = null; V.cell.push({ m: ml, f: loser, t: W.t }); tell(W, `${named(ml)} of ${L.n} has been taken alive by ${V.n}.`, 'info', { p, i }); }
+  if (x < .3) { L.cm = L.cm.filter(m => m !== ml); ml.at = null; V.cell.push({ m: ml, f: loser, t: W.t }); chron(W, ml, 'taken', { p, i, f: winner }); tell(W, `${named(ml)} of ${L.n} has been taken alive by ${V.n}.`, 'info', { p, i }); }
   else if (x < .45) { L.cm = L.cm.filter(m => m !== ml); ml.at = null; tell(W, `${named(ml)} of ${L.n} fell with the army.`, 'info', { p, i }); if (ml.ti || ml.lv > 2) W.grave.push({ m: ml, o: loser, t: W.t + 150 + rnd(300) }); }
-  else { scar(ml); ml.xp += 1; say(W, ml, loser, winner, 'lose', { p, i }); }
+  else { chron(W, ml, 'wound', { x: scar(ml), p, i, f: winner }); ml.xp += 1; say(W, ml, loser, winner, 'lose', { p, i }); }
 }
 function rivals(W) {
-  for (const g of W.grave) if (g.t <= W.t) { const c = W.civs[g.o]; g.gone = 1; if (c.dead || c.cm.length >= 7 || Math.random() < .35) continue; const m = g.m; m.ti = 'Twice Buried'; m.lv = Math.min(6, m.lv + 1); scar(m); c.cm.push(m); tell(W, `${m.n} has been seen alive in ${c.n}.`, 'bad'); for (const o in m.vs) if (m.vs[o] > 0) say(W, m, g.o, +o, 'back'); }
+  for (const g of W.grave) if (g.t <= W.t) { const c = W.civs[g.o]; g.gone = 1; if (c.dead || c.cm.length >= 7 || Math.random() < .35) continue; const m = g.m; m.ti = 'Twice Buried'; m.lv = Math.min(6, m.lv + 1); scar(m); chron(W, m, 'back'); c.cm.push(m); tell(W, `${m.n} has been seen alive in ${c.n}.`, 'bad'); for (const o in m.vs) if (m.vs[o] > 0) say(W, m, g.o, +o, 'back'); }
   if (W.grave.some(g => g.gone)) W.grave = W.grave.filter(g => !g.gone);
   for (const c of W.civs) if (c.cell.length && (c.ai || c.dead)) { const x = c.cell[0]; if (c.dead) c.cell = []; else if (W.t - x.t > 60) try { captive(W, c, x.m.id, pick(warlike(c) > 1.2 ? ['kill', 'turn', 'ransom'] : ['ransom', 'free', 'turn'])); } catch { captive(W, c, x.m.id, 'free'); } }
 }
@@ -174,9 +201,9 @@ const ransom = (c, m) => Math.round((40 + 30 * m.lv) * COST(c.age));
 function captive(W, c, id, what) {
   const x = c.cell.find(x => x.m.id === id) || fail('Nobody by that name is here'), m = x.m, d = W.civs[x.f], home = () => { if (!d.dead && d.cm.length < 7) { m.at = null; d.cm.push(m); } };
   if (!['free', 'ransom', 'turn', 'kill'].includes(what)) fail('Bad value');
-  if (what === 'ransom') { const n = ransom(d, m); if (d.dead || d.r.cr < n) fail('They cannot pay'); if (!d.ai) { if (d.offers.some(o => o.id === id)) fail('They are thinking about it'); return void d.offers.push({ f: c.i, k: 'deal', g: [['free', id]], w: [['res', 'cr', n]], till: W.t + 90, id }); } d.r.cr -= n; c.r.cr += n; home(); msg(W, c, `${d.n} pays ${n} wealth for ${m.n}.`, 'good'); }
-  if (what === 'turn') { if (c.cm.length >= 6) fail('Your staff is full'); if (Math.random() < .35 + (d.sb < 40 ? .25 : 0) - hates(m, c.i) * .08) { m.at = null; m.vs = { [x.f]: 1 }; c.cm.push(m); tell(W, `${named(m)} now serves ${c.n}.`, 'info'); } else { grudge(m, c.i); home(); scar(m); msg(W, c, `${m.n} said yes, waited for dark, and left with two of your horses.`, 'bad'); } }
-  if (what === 'free') { m.vs = { ...m.vs, [c.i]: 0 }; home(); W.op[x.f][c.i] += 18; tell(W, `${c.n} has sent ${named(m)} home unharmed.`, 'info'); }
+  if (what === 'ransom') { const n = ransom(d, m); if (d.dead || d.r.cr < n) fail('They cannot pay'); if (!d.ai) { if (d.offers.some(o => o.id === id)) fail('They are thinking about it'); return void d.offers.push({ f: c.i, k: 'deal', g: [['free', id]], w: [['res', 'cr', n]], till: W.t + 90, id }); } d.r.cr -= n; c.r.cr += n; chron(W, m, 'freed', { f: c.i, x: 'ransom' }); home(); msg(W, c, `${d.n} pays ${n} wealth for ${m.n}.`, 'good'); }
+  if (what === 'turn') { if (c.cm.length >= 6) fail('Your staff is full'); if (Math.random() < .35 + (d.sb < 40 ? .25 : 0) - hates(m, c.i) * .08) { m.at = null; m.vs = { [x.f]: 1 }; chron(W, m, 'turned', { f: x.f }); c.cm.push(m); tell(W, `${named(m)} now serves ${c.n}.`, 'info'); } else { grudge(m, c.i); home(); scar(m); msg(W, c, `${m.n} said yes, waited for dark, and left with two of your horses.`, 'bad'); } }
+  if (what === 'free') { m.vs = { ...m.vs, [c.i]: 0 }; chron(W, m, 'freed', { f: c.i }); home(); W.op[x.f][c.i] += 18; tell(W, `${c.n} has sent ${named(m)} home unharmed.`, 'info'); }
   if (what === 'kill') { c.bad += 7; c.ws = Math.min(100, c.ws + 6); W.op[x.f][c.i] -= 20; tell(W, `${c.n} has executed ${named(m)}.`, 'bad'); if (!d.dead && d.cm.length < 7) { commander(W, d); const k = d.cm.at(-1); k.n = k.n.split(' ')[0] + ' ' + m.n.split(' ').at(-1); k.ti = 'the Heir'; k.lv = Math.max(1, m.lv - 1); grudge(k, c.i, 3); } }
   c.cell = c.cell.filter(y => y !== x);
 }
@@ -306,7 +333,7 @@ function blast(W, s) {
   const B = BOMBS[s.k], y = W.sys[s.p], c = W.civs[s.o], hit = around(y.f, s.i, B.r), t = y.tiles[s.i], d = W.civs[t.o >= 0 ? t.o : s.d];
   const guard = around(y.f, s.i, 3).filter(j => y.tiles[j].b === 'aegis' && y.tiles[j].o >= 0 && hostile(W, y.tiles[j].o, s.o)).length;
   if (guard && Math.random() < 1 - .5 ** guard) { boom(W, 'catch', { p: s.p, i: s.i }); return tell(W, `The shield over ${d.n} held. The warhead burned up in the high air.`, 'good', { p: s.p, i: s.i }); }
-  boom(W, 'nuke', { p: s.p, i: s.i, r: B.r + 1 }); let lost = 0;
+  boom(W, 'nuke', { p: s.p, i: s.i, r: B.r + 1 }); mile(W, c, 'nuke', `${B.n} over ${d.n}`, { p: s.p, i: s.i }); let lost = 0;
   for (const j of hit) { const u = y.tiles[j], mid = j === s.i; u.g *= .05; u.ra = B.ra * (mid ? 1 : .7); if (!B.cut) continue; if (u.o >= 0) lost += Math.min(u.l - 1, B.cut) + 1; u.l = Math.max(1, u.l - B.cut); if (mid || Math.random() < .8) u.b = null; u.j = null; if (B.glass && u.t) { u.t = mid ? 4 : 7; delete u.e; } else if (Math.random() < .6) touch(W, s.p, j, 'fire', s.o); }
   for (const a of W.armies) if (a.p === s.p && hit.includes(a.at)) { hurt(a.u, 1, (a.at === s.i ? .92 : .6) * (geared(W.civs[a.o], a.u, 'seal') > 1.5 ? .7 : 1)); a.or *= .3; }
   W.wint = Math.min(.8, W.wint + B.wint); d.pop = Math.max(3, d.pop * (1 - Math.min(.45, lost * .025))); d.sb = Math.max(0, d.sb - 14); d.ws = Math.min(100, d.ws + 14); c.bad += B.bad; d.hit = (d.hit || 0) + 1; c.shot = (c.shot || 0) + 1; for (const v of W.civs) if (v.i !== c.i) W.op[v.i][c.i] -= v.i === d.i ? 70 : 22; deed(W, c, 'strike', 2);
@@ -314,7 +341,7 @@ function blast(W, s) {
 }
 // Programme, warheads, dirt and cold. Once a second.
 function fallout(W, c) {
-  if (c.atom > 0 && c.atom < 100 && c.stall <= 0) { c.atom += .55 + Math.min(1.1, c.s.b.school * .06 + c.s.b.shop * .04); if (c.atom >= 100) { c.atom = 100; tell(W, `A second sun rose over the desert. ${c.n} has the bomb.`, 'bad'); for (const d of W.civs) if (d !== c && W.st[d.i][c.i] !== ALLY) W.op[d.i][c.i] -= 10; } }
+  if (c.atom > 0 && c.atom < 100 && c.stall <= 0) { c.atom += .55 + Math.min(1.1, c.s.b.school * .06 + c.s.b.shop * .04); if (c.atom >= 100) { c.atom = 100; tell(W, `A second sun rose over the desert. ${c.n} has the bomb.`, 'bad'); mile(W, c, 'atom', `${c.n} has the bomb`); for (const d of W.civs) if (d !== c && W.st[d.i][c.i] !== ALLY) W.op[d.i][c.i] -= 10; } }
   if (c.nb) { if (!c.nb.paid && pay(c, bombCost(c, c.nb.k))) c.nb.paid = 1; if (c.nb.paid && c.s.b.silo && c.stall <= 0 && (c.nb.p += 1 + mod(c, 'fac') * .5) >= BOMBS[c.nb.k].s) { c.nu[c.nb.k]++; msg(W, c, `${BOMBS[c.nb.k].n} ready.`, 'good'); c.nb = null; } }
 }
 Object.assign(BUILD, { aegis: { n: ['', '', 'Interceptor field', 'Sky wall'], t: 'Shoots down half of all warheads aimed within three territories', c: { ma: 50, en: 40, cr: 40 }, s: 20, age: 7 } });
@@ -325,7 +352,7 @@ function league(W) {
   const G = DIFFS[W.diff].gang, big = W.top != null && W.t > 900 && G >= .35 ? W.civs[W.top] : null, l = W.civs.filter(c => !c.dead && c !== big && c.lord === null).map(might).sort((a, b) => b - a), tall = big && !big.dead && big.lord === null && might(big) > (l[0] || 0) * (2.4 - G * .6) ? big : null;
   const v = W.civs.filter(c => !c.dead && c.bad > 60 - G * 15 && c.lord === null).sort((a, b) => b.bad - a.bad)[0] || tall; if (!v || Math.random() > .04 || (W.lgAt || 0) > W.t) return;
   const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < (v === tall ? 25 : 0) && (v.adj?.[d.i] || d.age > 7 || Math.random() < .3) && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
-  W.lgAt = W.t + 900; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
+  mile(W, v, 'league', `${m.length} peoples unite against you`); W.lgAt = W.t + 900; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
 }
 
 // ---- Every second, for the world and for each people ----
@@ -422,10 +449,18 @@ const WARS = {
   launch(W, c, k, p, i) { whole(k, BOMBS.length); whole(p, W.sys.length); whole(i, W.sys[p].tiles.length || 1); launch(W, c, k, p, i); },
   scrap(W, c, k) { whole(k, BOMBS.length); if (!(c.nu[k] > 0)) fail('None left'); c.nu[k]--; c.bad = Math.max(0, c.bad - 8); for (const d of W.civs) if (d !== c) W.op[d.i][c.i] += 4; tell(W, `${c.n} has taken a warhead apart in public.`, 'good'); },
 };
+// What a world saved before milestones were kept has already lived through, dated 0 so that nobody celebrates it again.
+function pastMiles(W) {
+  if (W.mile) return; W.mile = []; const past = (c, k, n) => W.mile.push({ k, t: 0, c, x: '', ...(n !== undefined && { n }) });
+  for (const c of W.civs) if (c.who) { for (let a = 1; a <= c.age; a++) past(c.i, 'age', a); if (c.warAt) past(c.i, 'war'); if (c.conq) { past(c.i, 'battle'); past(c.i, 'ground'); } if (c.won.length) past(c.i, 'wonder'); if (W.sys.some((s, p) => p !== c.home && s.tiles.some(t => t.o === c.i))) past(c.i, 'colony'); if (W.t > 300) past(c.i, 'contact', 0); if (c.age > 7) past(c.i, 'contact', 1); }
+  if (W.civs.some(c => c.atom >= 100)) past(-1, 'atom'); if (W.civs.some(c => c.shot)) past(-1, 'nuke'); if (W.cris) { past(-1, 'crisis'); if (W.cris.over) past(-1, 'saved'); }
+}
 // Fields that worlds saved before this file existed do not have.
 function enlistWorld(W) {
-  W.diff = level(W.diff); W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null;
+  W.diff = level(W.diff); W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null; pastMiles(W);
   for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; c.wq ||= []; c.ox ||= 0; c.rd ??= null; for (const m of c.cm) m.no ??= c.i + (c.nc = (c.nc || 0) + 1); for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
-  for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c); return W;
+  for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c);
+  if (staffOf(W).some(([m]) => !m.face)) { const of = oldFaces(W); for (const [m, o] of staffOf(W)) m.face ??= of(m, W.civs[W.civs[o].cell.find(x => x.m === m)?.f ?? o]); }
+  for (const [m] of staffOf(W)) if (m.pick && m.pick.some(x => m.tr.some(y => clashing(x, y)))) m.pick = lessons(m); return W;
 }
-if (typeof module !== 'undefined') module.exports = { pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };
+if (typeof module !== 'undefined') module.exports = { staffOf, newFace, oldFaces, nameSuits, chron, mile, SCARS, pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };

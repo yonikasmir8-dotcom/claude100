@@ -750,6 +750,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
         let best = null; for (const c of plates) if (Math.abs(c.x - x) < c.w / 2 + 6 && Math.abs(c.y - y) < 19) { const at = c.ids.findIndex(i => sel.armies?.includes(i)); best = c.ids[(at + 1) % c.ids.length]; } // a second tap on a stack takes the next army in it
         const r = { army: best ?? undefined }, v = under(x, y); if (v) { const i = tileOf(v); if (eyes[i]) r.tile = i; else r.unknown = true; } return r;
       },
+      where(i) { if (!D[i]) return null; const v = vis(D[i]), q = aim(bentAt(D[i], tileTop(i), V())); return { ...q, behind: q.behind || !v }; },
       within(b) { const x0 = Math.min(b.a.x, b.b.x), x1 = Math.max(b.a.x, b.b.x), y0 = Math.min(b.a.y, b.b.y), y1 = Math.max(b.a.y, b.b.y); return [...armyPos].filter(([, s]) => { if (!s.pos || !vis(s.d)) return false; const q = at2(s.pos); return q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1; }).map(([id]) => id); },
       labels() {
         const up = (d, h) => bent(d, h), mine = who(), lim = view.k > .5 ? .05 : Math.cos(Math.min(3, .3 + view.d * .16)), close = view.d < 7 + 20 / sys.f, home = i => { const c = world.civs[i]; return c && c.home === p && !c.dead; };
@@ -826,6 +827,7 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     }
     const place = f => { const v = at(world.sys[f.at]); if (f.path.length && f.g) v.lerp(at(world.sys[f.path[0]]), f.g); return v; }, spots = new Map();
     return {
+      where(i) { const s = world.sys[i]; return s ? aim(at(s)) : null; },
       scene, view, setup, show(_, who) { me = who; if (seenW !== world) { seenW = world; sig = ''; spots.clear(); } }, look(i, d) { const s = world.sys[i]; view.to = [s.x, s.y]; if (d) view.dTo = Math.min(d, 58); }, home() { const l = world.sys.filter(s => s.o === me), h = world.sys[world.civs[me]?.home]; if (!l.length && !h) return; view.to = l.length ? [l.reduce((a, s) => a + s.x, 0) / l.length, l.reduce((a, s) => a + s.y, 0) / l.length] : [h.x, h.y]; if (h) view.to = [(view.to[0] + h.x) / 2, (view.to[1] + h.y) / 2]; view.dTo = 54; this.snap(); }, snap() { if (view.to) { [view.x, view.z] = view.to; view.to = null; } if (view.dTo) { view.d = view.dTo; view.dTo = 0; } },
       drag(dx, dy, live) { const k = view.d / H2 * .95, c = Math.cos(view.yaw), s = Math.sin(view.yaw), mx = -dx * k, my = -dy * k / Math.max(.5, Math.sin(view.pitch)); view.x = Math.max(-110, Math.min(110, view.x + mx * c + my * s)); view.z = Math.max(-110, Math.min(110, view.z - mx * s + my * c)); view.to = null; if (live) { view.vx = dx; view.vy = dy; } },
       twist(a) { view.yaw -= a; }, zoom(k) { view.dTo = 0; view.d = Math.min(210, view.d * k); if (view.d < 11) { view.d = 11; let b = 0, m = 1e9; world.sys.forEach((s, i) => { const d = Math.hypot(s.x - view.x, s.y - view.z); if (d < m) { m = d; b = i; } }); if (m < 9) on.enter?.(b); } },
@@ -981,6 +983,8 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
 
   // ---- 2D overlay ----
   const FONT = '"Saira Semi Condensed","Arial Narrow",sans-serif';
+  // Like screen, but a point behind the eye still lies on its own side of the picture.
+  const aim = v => { const q = v.clone().applyMatrix4(cam.matrixWorldInverse), behind = q.z > -.1; if (behind) q.z = -.1; q.applyMatrix4(cam.projectionMatrix); return { x: (q.x + 1) / 2 * W2, y: (1 - q.y) / 2 * H2, behind }; };
   const screen = v => { const q = v.clone().project(cam); return { x: (q.x + 1) / 2 * W2, y: (1 - q.y) / 2 * H2, behind: q.z > 1 }; };
   const ray = (x, y) => V(x / W2 * 2 - 1, 1 - y / H2 * 2, .5).unproject(cam).sub(cam.position).normalize();
   function text(x, y, t, s, c) { cx.font = `600 ${s}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = '#0a0c0dcc'; cx.strokeText(t, x, y); cx.fillStyle = c; cx.fillText(t, x, y); }
@@ -1090,6 +1094,6 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
     get at() { return mode === PL ? 'planet' : mode === GX ? 'galaxy' : 'battle'; }, get p() { return PL.p; }, look(i, d, snap) { mode.look(i, d); if (snap) mode.snap(); }, spin(v) { PL.view.spin = v; }, dist(d) { mode.view.d = d; }, zoom(k) { mode.zoom(k); },
     // Quality: 'auto', or a fixed 'low' | 'medium' | 'high' | 'ultra'. cap(n) limits frames a second (0: none). quality(true|false) is the old switch.
     level(n) { auto = n === 'auto' || !STEPS.some(s => s.n === n); step(auto ? (QL === STEPS[0] || QL === STEPS[5] ? STEPS[touch ? 2 : 4] : QL) : STEPS.find(s => s.n === n)); pace.skip = 20; pace.rest = 0; }, get load() { return PL.load; }, get levelName() { return auto ? 'auto' : QL.n; }, cap(n) { cap = n; },
-    select(s) { Object.assign(sel, s); }, inset(i) { inset = { b: 0, r: 0, t: 0, ...i }; } /* l and r keep names clear of what stands there; x moves the centre (r if not given) */, thumb, quality(h) { GFX.level(h ? 'auto' : 'low'); }, get high() { return auto || Q !== STEPS[0]; }, get stats() { const r = gl.info.render; return { calls: r.calls, tris: r.triangles, points: r.points, geos: gl.info.memory.geometries, texs: gl.info.memory.textures, w: gl.domElement.width, h: gl.domElement.height, high, step: STEPS.indexOf(QL) }; }, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
+    select(s) { Object.assign(sel, s); }, inset(i) { inset = { b: 0, r: 0, t: 0, ...i }; } /* l and r keep names clear of what stands there; x moves the centre (r if not given) */, thumb, quality(h) { GFX.level(h ? 'auto' : 'low'); }, get high() { return auto || Q !== STEPS[0]; }, get stats() { const r = gl.info.render; return { calls: r.calls, tris: r.triangles, points: r.points, geos: gl.info.memory.geometries, texs: gl.info.memory.textures, w: gl.domElement.width, h: gl.domElement.height, high, step: STEPS.indexOf(QL) }; }, where: i => mode && mode.where && world ? mode.where(i) : null, within: b => PL.within(b), flat: v => PL.flat(v), get isFlat() { return PL.isFlat; }, views: PL.views, sees: i => PL.sees(i), north: () => PL.up(), omni: false,
   };
 })();

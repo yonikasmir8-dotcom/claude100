@@ -228,6 +228,9 @@ const TRAITS = [
   ['Aggressive', { gdmg: .1 }], ['Cautious', { gdef: .12 }], ['Siege expert', { siege: .2 }], ['Hill fighter', { hill: .3 }], ['Forest fox', { wood: .3 }], ['Cavalry leader', { speed: .15 }],
   ['Inspiring', { org: .2 }], ['Logistician', { sup: .3 }], ['Careful planner', { plan: .5 }], ['Trickster', { gdmg: .06, speed: .08 }], ['Desert rat', { dust: .3 }], ['Marine', { sea: .4 }],
 ];
+// Two natures that cannot share one person. Officers of older worlds who have both keep them, and WAYS says how they live with it; bent() in war.js makes it true.
+const OPPOSITE = [[0, 1], [0, 8]], clashing = (x, y) => OPPOSITE.some(([a, b]) => (a === x && b === y) || (a === y && b === x));
+const WAYS = { 1: 'Careful until the enemy wavers, then merciless. The attack bonus is lost in an even fight and doubled in one that is being won.', 8: 'Plans in silence, then strikes all at once. The attack bonus is lost without a prepared war plan and doubled with one.' };
 Object.assign(FX, { hill: 'strength in mountains', wood: 'strength in forests', dust: 'strength in deserts and wastes', sea: 'strength in landings', plan: 'planning speed' });
 const CAPTAINS = [['Asa', 'Bram', 'Cato', 'Dara', 'Edda', 'Faro', 'Gwen', 'Hiro', 'Inez', 'Joss', 'Kira', 'Leif', 'Mina', 'Nils', 'Orla', 'Petra', 'Rafe', 'Sable', 'Tove', 'Ursa', 'Vale', 'Wren', 'Yara', 'Zane'], ['Arkwright', 'Blackwood', 'Corso', 'Drummond', 'Eklund', 'Fontaine', 'Grayle', 'Harrow', 'Ibarra', 'Jarnefelt', 'Kestrel', 'Lockhart', 'Morrow', 'Nakamura', 'Osei', 'Pike', 'Quade', 'Reyes', 'Sorrel', 'Thorne', 'Uzun', 'Varga', 'Winter', 'Yilmaz']];
 // Decisions: quick acts paid with influence. d: seconds they last. cd: seconds until they can be taken again.
@@ -268,4 +271,4 @@ const OWN_FOCUS = [
   [['Salt and rope', { speed: .1, cr: .05 }], ['Raiding season', { gdmg: .1, cr: .1 }], ['Moonlit coves', { spy: .25, speed: .1 }], ['No harbour but home', { speed: .3, dmg: .2 }]],
 ];
 OWN_FOCUS.forEach((l, f) => l.forEach(([n, fx, give], i) => FOCUS[`own${f}${i}`] = { n, fx, give, col: 7, row: i, fac: f, req: i ? [`own${f}${i - 1}`] : [] }));
-if (typeof module !== 'undefined') module.exports = { BODIES, OCCUPIED, LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TECH_COST, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };
+if (typeof module !== 'undefined') module.exports = { OPPOSITE, clashing, WAYS, BODIES, OCCUPIED, LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TECH_COST, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };

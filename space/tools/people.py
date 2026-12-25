@@ -4,6 +4,7 @@
 #   leader-e2-03  cmdr-e2-01     a leader or a commander for era 2 (0 stone to iron, 1 medieval, 2 industrial, 3 orbital)
 #   people-21-e2                 the leader of faction 21 (its place in FACTIONS) in era 2
 #   scene-KEY  or a wide picture an event plate
+# set: which delivery a painting came in. Worlds made before it keep choosing from the older sets, so nobody in a save changes face.
 # INFO holds what a name cannot say: sex ('f' or 'm', so that names suit faces) and the words a screen reader speaks.
 import glob, json, os, re
 from PIL import Image
@@ -35,6 +36,11 @@ INFO = {
     'cmdr-e2-02': dict(sex='m', alt='A broad, weathered officer with a scarred brow, in a cloth cap and field coat'),
     'cmdr-e3-01': dict(sex='f', alt='A shaven-headed commander with a scarred cheek, in scuffed powered armour with amber lights'),
     'cmdr-e3-02': dict(sex='f', alt='A freckled, fair-haired commander in a worn ivory pressure suit'),
+    'cmdr-e3-03': dict(set=2, sex='m', alt='A close-cropped commander with a scarred cheek, in a blue-grey uniform edged with worn bronze'),
+    'cmdr-e3-04': dict(set=2, sex='m', alt='A silver-haired admiral with a heavy moustache and a scarred brow, in a high-collared greatcoat'),
+    'scene-battle': dict(alt='Two armies meet in a misty valley at sunrise, watched by a leader on a hill'),
+    'scene-council': dict(alt='Five councillors argue over a map by candlelight while someone stands at the window'),
+    'scene-siege': dict(alt='A walled city at night under the moon, with the tents of an army before its gate'),
     'first-settlement': dict(scene='settlement', alt='People raising the first mud and timber houses beside a river at sunrise'),
     'first-orbital-launch': dict(scene='launch', alt='A crowd on a hill watching the first rocket climb above a coastal city'),
 }
@@ -67,7 +73,7 @@ for f in sorted(glob.glob(SRC + '/*.*')):
     a = min(max(0, W * (x - .045) - s / 2), W - s); b = max(0, H * y - s * .44)
     save(im.crop((round(a), round(b), round(a + s), round(b + s))).resize((280, 280), Image.LANCZOS), f'people/{k}-s.webp', 82); save(fit(im, 720, 900), f'people/{k}.webp', 80)
     e = i.get('era', int((m or n)[2]) if m or n else 0)
-    people.append({'k': k, 'e': i.get('eras', [e]), 'x': x, 'y': y, **({'p': i.get('people', int(n[1]) if n else 0)} if n or 'people' in i else {}), **({'cmd': 1} if m and m[1] == 'cmdr' else {}), **({'sex': i['sex']} if 'sex' in i else {}), 'alt': i.get('alt', '')})
+    people.append({'k': k, 'e': i.get('eras', [e]), 'x': x, 'y': y, **({'p': i.get('people', int(n[1]) if n else 0)} if n or 'people' in i else {}), **({'cmd': 1} if m and m[1] == 'cmdr' else {}), **({'n': i['set']} if 'set' in i else {}), **({'sex': i['sex']} if 'sex' in i else {}), 'alt': i.get('alt', '')})
 for f in glob.glob(ART + '/people/*.webp') + glob.glob(ART + '/scenes/*.webp'):
     if os.path.normpath(f) not in made: os.remove(f) # its painting is gone
 p = HERE + '/../people.js'; s = open(p).read(); a, z = '// <art>', '// </art>'

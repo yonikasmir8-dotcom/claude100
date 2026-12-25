@@ -9,6 +9,8 @@ const PAINTED = [
   {"k": "cmdr-e2-02", "e": [2], "x": 0.548, "y": 0.287, "cmd": 1, "sex": "m", "alt": "A broad, weathered officer with a scarred brow, in a cloth cap and field coat"},
   {"k": "cmdr-e3-01", "e": [3], "x": 0.568, "y": 0.241, "cmd": 1, "sex": "f", "alt": "A shaven-headed commander with a scarred cheek, in scuffed powered armour with amber lights"},
   {"k": "cmdr-e3-02", "e": [3], "x": 0.578, "y": 0.26, "cmd": 1, "sex": "f", "alt": "A freckled, fair-haired commander in a worn ivory pressure suit"},
+  {"k": "cmdr-e3-03", "e": [3], "x": 0.567, "y": 0.228, "cmd": 1, "n": 2, "sex": "m", "alt": "A close-cropped commander with a scarred cheek, in a blue-grey uniform edged with worn bronze"},
+  {"k": "cmdr-e3-04", "e": [3], "x": 0.511, "y": 0.258, "cmd": 1, "n": 2, "sex": "m", "alt": "A silver-haired admiral with a heavy moustache and a scarred brow, in a high-collared greatcoat"},
   {"k": "early-clan-leader", "e": [0], "x": 0.556, "y": 0.208, "sex": "f", "alt": "A broad-shouldered woman with long dark curls, a woven shawl and a necklace of teeth, before thatched huts at dusk"},
   {"k": "industrial-statesman", "e": [2], "x": 0.557, "y": 0.232, "sex": "m", "alt": "A grey-bearded man in a black frock coat and high collar, before a window on factory chimneys"},
   {"k": "leader-e0-02", "e": [0], "x": 0.571, "y": 0.283, "sex": "m", "alt": "An old king with a grey beard, in a bronze helm with a red crest and a bronze collar"},
@@ -29,8 +31,11 @@ const PAINTED = [
   {"k": "veyran-envoy", "e": [3], "x": 0.573, "y": 0.22, "p": 4, "sex": "f", "alt": "A dark-haired woman in crimson robes with gold sunbursts, before a window on a planet from orbit"},
 ];
 const PLATES = {
+  "battle": "Two armies meet in a misty valley at sunrise, watched by a leader on a hill",
+  "council": "Five councillors argue over a map by candlelight while someone stands at the window",
   "launch": "A crowd on a hill watching the first rocket climb above a coastal city",
-  "settlement": "People raising the first mud and timber houses beside a river at sunrise"
+  "settlement": "People raising the first mud and timber houses beside a river at sunrise",
+  "siege": "A walled city at night under the moon, with the tents of an army before its gate"
 };
 // </art>
 const eraOf = c => typeof era === 'function' ? era(c.age) : c.age < 3 ? 0 : c.age < 5 ? 1 : c.age < 8 ? 2 : 3;
@@ -58,7 +63,7 @@ function leaderOf(c) {
   return { id: `lead${c.i}`, n: `${l[s % l.length]} ${last[(s >>> 8) % last.length]}`, lead: 1, lv: 1, sc: [] };
 }
 function commanderArt(m, c) {
-  const boss = faceOf(c); if (m.lead) return [boss, 0];
+  const boss = faceOf(c); if (m.lead) return [boss, 0]; const own_ = m.face && PAINTED.find(p => p.k === m.face); if (own_) return [own_, seed_(m.n + m.id) >>> 9 & 1];
   // Officers are dealt faces in turn by the number they were commissioned under (m.no), so rivals differ and each keeps one face through an era, whoever they serve.
   if (m.tr) { const near = g => PAINTED.filter(p => p.p === undefined && Math.min(...p.e.map(k => Math.abs(k - eraOf(c)))) <= g).sort((a, b) => !!b.cmd - !!a.cmd), s = m.no ?? seed_(m.n + m.id), l = [near(0), near(1)].map(l => l.filter(p => suits(m.n, p.sex))).find(l => l.some(p => p !== boss)) || near(0); let p = l[s % l.length]; if (p === boss) p = l[(s + 1) % l.length]; if (p) return [p, seed_(m.n + m.id) >>> 9 & 1]; }
   // Heads of state are left out while there are faces enough; then the nearest eras lend theirs, so that a staff is not one man many times.
@@ -68,15 +73,22 @@ function commanderArt(m, c) {
 // Old wounds, engraved on small brass studs along the frame. Order as in SCARS (war.js).
 const WOUNDS = ['one eye lost', 'an iron jaw', 'half a hand', 'a burned face', 'a limp', 'a voice like gravel', 'a missing ear', 'a scar from brow to chin'];
 const STUDS = ['<path d="M2 7c4-4 8-4 12 0-4 4-8 4-12 0zM3 13 13 2"/>', '<path d="M3 4v4c0 4 10 4 10 0V4M3 7h10M6 7v4m4-4v4"/>', '<path d="M4 13V6m3 5V3m3 8V8m-6 5h7"/>', '<path d="M8 2c4 4 5 6 4 9a4 4 0 0 1-8 0c0-3 3-4 4-9z"/>', '<path d="M7 2v7l-3 4h4m4-11v12"/>', '<path d="M2 6v4h3l4 3V3L5 6zm9-1 3 6m0-6-3 6"/>', '<path d="M5 6c0-5 7-5 7 0 0 4-4 3-4 7M3 13 13 3"/>', '<path d="M11 2 5 14M5 5l4 2M5 9l3 1"/>'];
-function portrait(m, c, size = 64) {
-  const [p, turn] = commanderArt(m, c), sc = [...new Set(m.sc || [])].filter(k => WOUNDS[k]), stud = Math.round(Math.max(13, Math.min(22, size * .2))), fit = Math.max(1, Math.floor((size - 6) / (stud + 1))), show = sc.length > fit ? sc.slice(-fit) : sc, tale = sc.map(k => WOUNDS[k]).join(', ');
-  return `<span class="pt" role="img" aria-label="${m.lead ? 'Leader' : 'Portrait of'} ${text_(m.n)}${tale ? `. Wounds: ${tale}` : ''}" style="--s:${+size}px;--c:${tint_(c)}"${tale ? ` data-tip="${text_(`<b>${text_(m.n)}</b><br>Old wounds: ${tale}`)}"` : ''}>${p ? `<img src="art/people/${p.k}-s.webp" alt="" width="${+size}" height="${+size}" loading="lazy" decoding="async"${turn ? ' class="turn"' : ''}>` : ''}${show.length ? `<i class="studs" style="--w:${stud}px">${show.map(k => `<svg viewBox="0 0 16 16" aria-hidden="true">${STUDS[k]}</svg>`).join('')}</i>` : ''}</span>`;
+// Who on one screen would be a second copy of a face already there: they are shown by their colours and initials instead. Whoever comes first in [[commander, nation], ...] keeps the face.
+function twins(l) { const had = new Set(), out = new Set(), id = (m, c) => c.i + ':' + m.id; for (const [m, c] of l) { if (!m || !c) continue; const k = commanderArt(m, c)[0]?.k; had.has(k) ? out.add(id(m, c)) : had.add(k); } return (m, c) => out.has(id(m, c)); }
+const initials_ = n => text_(String(n).split(' ').map(x => x[0]).slice(0, 2).join('')), seal_ = (m, c) => `<svg class="seal_" viewBox="0 0 64 64" aria-hidden="true"><path d="M0 0H64V64H0Z" fill="var(--c)"/><path d="M0 0H22V64H0ZM42 0H64V64H42Z" fill="#0007"/><path d="M14 52c5-14 31-14 36 0v12H14zM32 13c8 0 11 6 11 12s-4 13-11 13-11-7-11-13 3-12 11-12z" fill="#0a0c0e99"/><text x="32" y="36" text-anchor="middle" font-family="Crimson Pro,Georgia,serif" font-weight="600" font-size="24" fill="#f6ead0" stroke="#0a0c0e" stroke-width="3" paint-order="stroke">${initials_(m.n)}</text></svg>`;
+// Rank as it is worn: up to three chevrons, and a bar above them from the fourth rank on.
+const rank_ = lv => `<svg class="rk" viewBox="0 0 20 20" aria-hidden="true">${[...Array((lv - 1) % 3 + 1)].map((_, k) => `<path d="M3 ${17 - k * 4}l7-4 7 4"/>`).join('')}${lv > 3 ? '<path d="M3 3h14"/>' : ''}</svg>`;
+function portrait(m, c, size = 64, seal) {
+  const [p, turn] = seal ? [] : commanderArt(m, c), sc = [...new Set(m.sc || [])].filter(k => WOUNDS[k]), stud = Math.round(Math.max(13, Math.min(22, size * .2))), fit = size < 48 ? 0 : Math.max(1, Math.floor((size - 6) / (stud + 1))), show = fit ? sc.slice(-fit) : [], tale = sc.map(k => WOUNDS[k]).join(', ');
+  return `<span class="pt" role="img" aria-label="${m.lead ? 'Leader' : 'Portrait of'} ${text_(m.n)}${tale ? `. Wounds: ${tale}` : ''}" style="--s:${+size}px;--c:${tint_(c)}"${tale ? ` data-tip="${text_(`<b>${text_(m.n)}</b><br>Old wounds: ${tale}`)}"` : ''}>${p ? `<img src="art/people/${p.k}-s.webp" alt="" width="${+size}" height="${+size}" loading="lazy" decoding="async"${turn ? ' class="turn"' : ''}>` : seal ? seal_(m, c) : ''}${show.length ? `<i class="studs" style="--w:${stud}px">${show.map(k => `<svg viewBox="0 0 16 16" aria-hidden="true">${STUDS[k]}</svg>`).join('')}</i>` : ''}${m.tr && size >= 48 ? rank_(m.lv) : ''}</span>`;
 }
+const wound = k => `<svg class="wd" viewBox="0 0 16 16" aria-hidden="true">${STUDS[k] || ''}</svg>`;
 // Fills whatever holds it. The face keeps its place whether the box is tall or wide.
-function leaderArt(c) {
-  const p = faceOf(c); if (!p) return '';
-  return `<div class="leadart" style="--c:${tint_(c)}"><img src="art/people/${p.k}.webp" alt="${text_(`${leaderOf(c).n}, who leads ${c.n}. ${p.alt}`)}" width="720" height="900" loading="lazy" decoding="async" style="object-position:${Math.round(p.x * 100)}% ${Math.round(p.y * 35)}%"></div>`;
+function personArt(m, c, seal) {
+  const [p, turn] = commanderArt(m, c); if (seal || !p) return seal ? `<div class="leadart" style="--c:${tint_(c)}">${seal_(m, c)}</div>` : '';
+  return `<div class="leadart" style="--c:${tint_(c)}"><img${turn ? ' class="turn"' : ''} src="art/people/${p.k}.webp" alt="${text_(`${m.n}${m.lead ? `, who leads ${c.n}` : ''}. ${p.alt}`)}" width="720" height="900" loading="lazy" decoding="async" style="object-position:${Math.round(p.x * 100)}% ${Math.round(p.y * 35)}%"></div>`;
 }
+const leaderArt = c => personArt(leaderOf(c), c);
 // The picture for an event. Until its own plate is painted, a related one stands in. small: the 640 wide copy for phones and cards.
 const STANDIN = { farm: 'settlement', village: 'settlement', space: 'launch' };
 function scene(key, small) { const k = Object.hasOwn(PLATES, key) ? key : Object.hasOwn(PLATES, STANDIN[key]) ? STANDIN[key] : ''; return k && `art/scenes/${k}${small ? '-s' : ''}.webp`; }
@@ -85,14 +97,16 @@ if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend
 .pt img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;color:transparent}.pt img.turn{transform:scaleX(-1)}
 .pt::after{content:"";position:absolute;inset:0;box-shadow:inset 0 1px 0 #ffffff26,inset 0 0 calc(var(--s)*.16) #000a;pointer-events:none}
 .studs{position:absolute;z-index:1;left:2px;bottom:2px;display:flex;flex-direction:column-reverse;gap:1px}.studs svg{width:var(--w);height:var(--w);flex:none;padding:2px;box-sizing:border-box;fill:none;stroke:#241a0a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;border-radius:50%;background:radial-gradient(circle at 35% 28%,#f0dcae,#b9985a 55%,#6e5529);box-shadow:0 0 0 1px #0b0d0e,0 1px 2px #000}
-.leadart{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;background:#15181a}.leadart img{display:block;width:100%;height:100%;object-fit:cover}
+.pt .seal_{display:block;width:100%;height:100%}.rk{position:absolute;z-index:1;right:2px;bottom:2px;width:clamp(15px,calc(var(--s)*.24),24px);height:clamp(15px,calc(var(--s)*.24),24px);padding:1px;box-sizing:border-box;border-radius:2px;background:#0b0d0fd9;fill:none;stroke:#f0d7a0;stroke-width:2.2}
+.leadart>.seal_{width:100%;height:100%}.leadart img.turn{transform:scaleX(-1)}.leadart{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;background:#15181a}.leadart img{display:block;width:100%;height:100%;object-fit:cover}
 .leadart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0000 62%,#0d0f10d9),linear-gradient(0deg,color-mix(in srgb,var(--c) 22%,transparent),transparent 30%);border-bottom:3px solid var(--c)}
 </style>`);
-if (typeof module !== 'undefined') module.exports = { PAINTED, PLATES, portrait, leaderOf, leaderArt, scene, faceOf };
+if (typeof module !== 'undefined') module.exports = { PAINTED, PLATES, portrait, leaderOf, leaderArt, scene, faceOf, twins, commanderArt };
 if (typeof require !== 'undefined' && require.main === module) { // node people.js
   const ok = require('assert'), fs = require('fs'), civs = Array.from({ length: 16 }, (_, i) => ({ i, f: i, n: `<b>${i}`, c: '#aa3322', age: 9 })), l = pool(3, p => !p.cmd); globalThis.W = { civs, sys: [{ n: 'Test' }] };
   const faces = civs.map(c => faceOf(c).k); ok(new Set(faces).size >= Math.min(16, l.filter(p => p.p === undefined || p.p < 16).length)); civs[3].age = 1; ok.deepEqual(faces.filter((_, i) => i !== 3), civs.filter(c => c.i !== 3).map(c => faceOf(c).k));
   for (const p of PAINTED) ok(fs.existsSync(`${__dirname}/art/people/${p.k}.webp`) && fs.existsSync(`${__dirname}/art/people/${p.k}-s.webp`)); for (const k in PLATES) ok(fs.existsSync(`${__dirname}/${scene(k)}`) && fs.existsSync(`${__dirname}/${scene(k, 1)}`));
   { const c = { ...civs[5], age: 0 }, art = no => commanderArt({ id: 7, n: 'Bram Hale', tr: [], no }, c)[0], l = [1, 2, 3].map(art); ok(l.every(p => p.e.includes(0) && p !== faceOf(c)) && new Set(l).size > 1 && l.some(p => p.cmd)); civs[9].age = 5; faceOf(civs[9]); ok.equal(art(1), l[0]); }
+  { const c = { ...civs[5], age: 0 }, m = { id: 1, n: 'Bram Hale', tr: [], lv: 5, face: 'cmdr-e2-02' }, n = { ...m, id: 2 }, two = twins([[m, c], [n, c]]); ok.equal(commanderArt(m, c)[0].k, m.face); ok(!two(m, c) && two(n, c)); ok(portrait(n, c, 64, true).includes('>BH<')); } // a face given for life is kept, and one screen shows it once
   ok(!/<b>\d|"[^"]*<script/.test(portrait({ id: 1, n: '"><script>', sc: [0, 7, 99] }, civs[0]) + leaderArt(civs[0]))); console.log('people.js: all good');
 }

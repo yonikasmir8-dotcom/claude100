@@ -115,7 +115,7 @@ function newWorld({ seats = [{ n: 'You', f: 0 }], diff = 1, size = 400, pace = 3
     const h = homes.indexOf(i), b = h === 0 ? 0 : h > 0 ? pick([0, 4, 5]) : rnd(7), f = h === 0 ? 13 : h > 0 ? 6 : pick([2, 3, 3, 4, 5]);
     return { n, x: +pts[i][0].toFixed(1), y: +pts[i][1].toFixed(1), h: +((Math.random() - .5) * 8).toFixed(1), links: links[i], b, f, star: rnd(5), o: WILD, an: h < 0 && Math.random() < .5, tiles: [], ...(h >= 0 && { home: 1 }) };
   });
-  const W = { v: 3, t: 0, n: 0, id: 1, diff: level(diff), pace, over: null, sys, armies: [], fleets: [], civs: [], st: [], op: [], truce: [], laws: [], vote: null, voteAt: 0, won: {}, dice: null, strikes: [], fx: [], score: [], conf: [], hist: [], tale: [], mn: [], cris: null, om: shuffle(OMENS.map((_, i) => i)).slice(0, 2), gods: shuffle(GODS.map((_, i) => i)).slice(0, 8) };
+  const W = { v: 3, t: 0, n: 0, id: 1, diff: level(diff), pace, over: null, sys, armies: [], fleets: [], civs: [], st: [], op: [], truce: [], laws: [], vote: null, voteAt: 0, won: {}, dice: null, strikes: [], fx: [], score: [], conf: [], hist: [], tale: [], mn: [], mile: [], grave: [], cris: null, om: shuffle(OMENS.map((_, i) => i)).slice(0, 2), gods: shuffle(GODS.map((_, i) => i)).slice(0, 8) };
   homes.forEach((p, h) => { sys[p].tiles = makePlanet(W, sys[p].b, sys[p].f, h === 0); });
   // Players wear the colour they picked their people in; the others share out what is left.
   const hue = []; fs.forEach((f, i) => { const c = FACTIONS[f].c || COLOURS[f % COLOURS.length]; if (seats[i] && !hue.includes(c)) hue[i] = c; }); { const left = COLOURS.filter(c => !hue.includes(c)); for (let i = 0; i < fs.length; i++) hue[i] ??= left.shift(); }
@@ -125,7 +125,7 @@ function newWorld({ seats = [{ n: 'You', f: 0 }], diff = 1, size = 400, pace = 3
       i, f, c: hue[i], n: F.n, who: seat ? seat.n : null, ai: !seat, home: homes[i < SHARED ? 0 : i - SHARED + 1], cap: 0, age: 0, dead: false, pop: 8, r: { fo: 40, ma: 30, cr: 20, en: 0, ex: 0, inf: 10, ae: 10 }, m: {}, rate: {}, s: null,
       tech: [], pr: {}, res: null, autoR: false, foc: [], fo: null, fp: 0, q: [], wo: null, won: [], ev: null, evd: [], evAt: 90 + rnd(60), tmp: [], msg: [], offers: [], gov: [], goal: 0, conq: 0, seen: [], nk: 0, think: i / NATIONS * 2,
       gv: 0, sb: 60, ws: 50, ww: 0, mp: 4, pol: POLICIES.map((_, k) => k === 2 || k === OCCUPIED ? 1 : 0), min: [null, null, null], lab: [2, 2, 2, 2, 2], doc: null, dl: 0, ax: 0, cm: [], tp: [{ n: 'Warband', u: force(2) }, { n: 'Riders', u: force(1, 1) }], sh: SHIPS.slice(0, 6).map(() => [0, 0, 0]),
-      plan: {}, net: {}, ag: {}, cd: {}, cb: {}, lord: null, base: 1, lost: 0, stall: 0, del: { state: false, spies: false, war: false }, log: [],
+      plan: {}, net: {}, ag: {}, cd: {}, cb: {}, lord: null, base: 1, lost: 0, stall: 0, cell: [], del: { state: false, spies: false, war: false }, log: [],
       // What it becomes: deck of discoveries, gains per path, shut paths, focus branches, scales, faith, tales.
       deck: [], cnt: PATHS.map(() => 0), gain: {}, main: -1, shut: [], pk: [], cx: [], br: [], bar: [], bp: null, or: null, oo: shuffle([...ORIGINS.keys()]).slice(0, 3), rel: [], leg: [], et: [...N_.eth], fav: W.gods.map(() => 0), pat: null, crd: [], xr: null, xrAt: 60 + rnd(30), qs: [], qd: [], qAt: 45 + rnd(30), end: [], casts: 0, ex: {},
     });
@@ -798,10 +798,15 @@ function society(W, c) {
     if (l.length) { const [p, i] = l.sort((a, b) => b[2] - a[2])[0], t = W.sys[p].tiles[i]; rise_ = [i, ...sphere(W.sys[p].f).nb[i].filter(j => { const u = W.sys[p].tiles[j]; return u.o === c.i && (u.rs || 0) > .35 && !(p === c.home && j === c.cap) && !W.armies.some(a => a.p === p && a.at === j); })]; for (const j of rise_) { const u = W.sys[p].tiles[j]; u.g = garrison(W, u) * 1.1; Object.assign(u, { o: NATIVE, j: null, cp: 0, rs: 0 }); } msg(W, c, `Revolt. ${rise_.length > 1 ? rise_.length + ' territories' : 'A territory'} on ${W.sys[p].n} ${rise_.length > 1 ? 'throw' : 'throws'} out your officials.`, 'bad', { p, i }); boom(W, 'dead', { p, i, o: c.i }); }
   }
 }
-function commander(W, c) { const m = { id: W.id++, n: pick(CAPTAINS[0]) + ' ' + pick(CAPTAINS[1]), tr: [rnd(TRAITS.length)], lv: 1, xp: 0, at: null, pick: null, no: c.i + (c.nc = (c.nc || 0) + 1) }; c.cm.push(m); if (!c.cm.some(x => x.at && x.at[0] === 'p' && x.at[1] === c.home)) m.at = ['p', c.home]; }
+function commander(W, c) {
+  const p = newFace(W, c), known = new Set(staffOf(W).map(([m]) => m.n.split(' ')[0])), l = CAPTAINS[0].filter(n => nameSuits(n, p?.sex)), fresh = l.filter(n => !known.has(n));
+  const m = { id: W.id++, n: pick(fresh.length ? fresh : l) + ' ' + pick(CAPTAINS[1]), tr: [rnd(TRAITS.length)], lv: 1, xp: 0, at: null, pick: null, no: c.i + (c.nc = (c.nc || 0) + 1), log: [], ...(p && { face: p.k }) }; c.cm.push(m); if (!c.cm.some(x => x.at && x.at[0] === 'p' && x.at[1] === c.home)) m.at = ['p', c.home];
+}
+// Lessons that fit who they already are.
+const lessons = m => shuffle(TRAITS.map((_, i) => i).filter(i => !m.tr.includes(i) && !m.tr.some(x => clashing(i, x)))).slice(0, 2);
 function drillUp(W, c, m, n) {
   m.xp += n * (1 + mod(c, 'xp')); if (m.xp < 1 + m.lv || m.lv >= 6) return;
-  m.xp = 0; m.lv++; const l = shuffle(TRAITS.map((_, i) => i).filter(i => !m.tr.includes(i))); m.pick = [l[0], l[1]]; if (c.ai || c.del.war) CMDS.learn(W, c, m.id, 0); else msg(W, c, `${m.n} has grown into a better commander. Choose what they learned.`, 'good');
+  m.xp = 0; m.lv++; m.pick = lessons(m); if (c.ai || c.del.war) CMDS.learn(W, c, m.id, 0); else msg(W, c, `${m.n} has grown into a better commander. Choose what they learned.`, 'good');
 }
 
 // ---- Supply: flows from capitals, ports and great cities through friendly land ----
