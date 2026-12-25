@@ -133,7 +133,8 @@ const GFX = (() => {
     const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', mat = (u, fs) => new T.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: 'varying vec2 u;' + fs, depthTest: false, depthWrite: false });
     const opt = { type: T.HalfFloatType, generateMipmaps: false };
     const main = new T.WebGLRenderTarget(4, 4, { ...opt, samples: QL.ms, depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) }), L = [0, 1, 2].map(() => [new T.WebGLRenderTarget(4, 4, opt), new T.WebGLRenderTarget(4, 4, opt)]);
-    const bright = mat({ t: { value: null } }, 'uniform sampler2D t;void main(){vec3 c=min(texture2D(t,u).rgb,vec3(12.));float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,1.7,l),1.);}');
+    // A single broken pixel (not a number, or endless) would be blurred into a flashing blob, so it gives no glow at all.
+    const bright = mat({ t: { value: null } }, 'uniform sampler2D t;void main(){vec3 c=texture2D(t,u).rgb;if(!(abs(c.r)+abs(c.g)+abs(c.b)<1e5))c=vec3(0.);c=clamp(c,0.,12.);float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,1.7,l),1.);}');
     const blur = mat({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 d;void main(){vec3 s=texture2D(t,u).rgb*.227;s+=(texture2D(t,u+d*1.385).rgb+texture2D(t,u-d*1.385).rgb)*.316;s+=(texture2D(t,u+d*3.231).rgb+texture2D(t,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(s,1.);}');
     const comp = mat({ t: { value: null }, a: { value: null }, b: { value: null }, c: { value: null }, o: { value: null }, p: { value: new T.Vector2() }, k: { value: 1 }, w: { value: 1 }, f: { value: 0 } }, `uniform sampler2D t,a,b,c,o;uniform vec2 p;uniform float k,f,w;
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
