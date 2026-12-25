@@ -240,6 +240,10 @@ const war = (W, l) => { const c = W.civs[0], d = W.civs[1], i = S.sphere(13).nb[
   assert.deepEqual(Object.keys(S.CMDS).filter(k => !LIST[k]), [], 'commands nobody tests');
   const bad = []; for (const n in LIST) { const W = world(), c = W.civs[0]; W.civs.forEach(x => { x.think = 1e9; }); rich(c); const l = LIST[n][0](W).map(x => x === 'H' ? c.home : x); c.r.ae = 100; const b = JSON.parse(JSON.stringify(c)), e = S.cmd(W, 0, n, l); if (e) bad.push(n + ': ' + e); else if (!LIST[n][1](W, c, b)) bad.push(n + ' did nothing'); run(W, 3); } assert.deepEqual(bad, []);
 }
+{ // Time is told the way people of the age would tell it, never in seconds of play
+  const at = (age, s) => D.span({ age }, s); assert.deepEqual([at(0, 48), at(4, 48), at(6, 48), at(6, 1), at(6, 90), at(0, 1), at(6, 5)], ['12 years', '4 years', '11 months', '1 week', '21 months', '3 months', '5 weeks']);
+  assert.equal(at(3, Infinity), 'an age'); assert.equal(D.inWorld({ age: 6 }, 'for 45 seconds.'), 'for 10 months.');
+}
 { // One whole route through real commands, with only the stores and the clock helped along: land, work, study, letters, war, the ages, orbit, another world, and back from a save.
   let W = world({ size: 24 }), c = W.civs[0]; const h = c.home, s = () => W.sys[h], nb = S.sphere(13).nb, ok = (n, ...a) => assert.equal(S.cmd(W, 0, n, a), null, n), sec = (n, f) => { for (let k = 0; k < n && !(f && f()); k++) { rich(c); c.sb = c.ws = 80; if (c.res) c.pr[c.res] = 1e9; if (c.fo) c.fp = 1e9; if (c.ev) S.cmd(W, 0, 'event', [0]); c.rd = null; run(W, 1); } }; W.civs.forEach(x => { if (x.i) x.think = 1e9; });
   ok('origin', 0); const i = nb[c.cap].find(j => s().tiles[j].o === -1 && s().tiles[j].t); ok('claim', h, i); sec(8); assert.equal(s().tiles[i].o, 0); ok('queue', h, i, 'work'); ok('queue', h, i, 'up'); sec(30, () => s().tiles[i].l > 1); assert.equal(s().tiles[i].b, 'work'); assert.equal(s().tiles[i].l, 2);

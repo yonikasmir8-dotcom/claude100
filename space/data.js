@@ -247,7 +247,7 @@ const DECISIONS = [
 ];
 // Spy missions. net: network they use up. risk: chance of being caught before counter-intelligence.
 const MISSIONS = [
-  { k: 'steal', n: 'Steal a discovery', net: 45, risk: .2, t: 'Copies a discovery they have and you lack.' }, { k: 'sabotage', n: 'Sabotage industry', net: 30, risk: .25, t: 'Destroys a building and halts production for a minute.' },
+  { k: 'steal', n: 'Steal a discovery', net: 45, risk: .2, t: 'Copies a discovery they have and you lack.' }, { k: 'sabotage', n: 'Sabotage industry', net: 30, risk: .25, t: 'Destroys a building and halts production for a while.' },
   { k: 'unrest', n: 'Stir unrest', net: 35, risk: .2, t: 'Takes 18 stability.' }, { k: 'poison', n: 'Turn a minister', net: 50, risk: .35, t: 'One of their ministers leaves office in disgrace.' },
   { k: 'coup', n: 'Stage a coup', net: 90, risk: .45, t: 'Topples their government. Needs their stability below 35.' },
 ];
@@ -275,4 +275,13 @@ const OWN_FOCUS = [
   [['Salt and rope', { speed: .1, cr: .05 }], ['Raiding season', { gdmg: .1, cr: .1 }], ['Moonlit coves', { spy: .25, speed: .1 }], ['No harbour but home', { speed: .3, dmg: .2 }]],
 ];
 OWN_FOCUS.forEach((l, f) => l.forEach(([n, fx, give], i) => FOCUS[`own${f}${i}`] = { n, fx, give, col: 7, row: i, fac: f, req: i ? [`own${f}${i - 1}`] : [] }));
-if (typeof module !== 'undefined') module.exports = { OPPOSITE, clashing, WAYS, BODIES, OCCUPIED, LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TECH_COST, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };
+// What one second of play is to the people living through it: a season, a month or a week, as [name, days]. Rates need no sums this way.
+// shortcut: the date itself follows what a people achieves (year() in ui.js), so in the ancient ages it leaps further than these spans add up to; tie both together if anyone keeps score.
+const BEATS = [['season', 91], ['month', 30.4], ['week', 7]], unitOf = c => BEATS[c.age < 3 ? 0 : c.age < 5 || c.age > 8 ? 1 : 2], each = c => 'a ' + unitOf(c)[0];
+function span(c, s) {
+  if (!Number.isFinite(s)) return 'an age'; const d = Math.max(1, Math.ceil(s)) * unitOf(c)[1], y = d / 365, say = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  return d < 60 ? say(Math.round(d / 7), 'week') : y < 1.9 ? say(Math.round(d / 30.4), 'month') : say(y < 25 ? Math.round(y) : y < 200 ? Math.round(y / 5) * 5 : Math.round(y / 10) * 10, 'year');
+}
+// The same for fixed texts that name seconds: "for 45 seconds".
+const inWorld = (c, t) => t.replace(/\b(\d+) seconds\b/g, (_, s) => span(c, +s));
+if (typeof module !== 'undefined') module.exports = { BEATS, unitOf, each, span, inWorld, OPPOSITE, clashing, WAYS, BODIES, OCCUPIED, LINE, GOVTS, POLICIES, OCCUPY, SEATS, MINISTERS, LABOUR, DOCTRINE, DOC_COST, TRAITS, CAPTAINS, DECISIONS, MISSIONS, TERMS, MODULES, FX, RES, fxText, FACTIONS, AGES, TERR, BIOMES, BUILD, era, UNITS, SHIPS, TECH_COST, WONDERS, FOCUS, FOCUS_SEC, LAWS, LAW_SEC, EVENTS, GOALS, SYLL };

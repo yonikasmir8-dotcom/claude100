@@ -34,7 +34,7 @@ function nextTale(W, c) {
 const taleOf = k => EVENTS.findIndex(E => E.k === k);
 function told(W, c, text, e = {}) {
   if (!text.includes('{')) return text; const d = W.civs[e.v], G = GODS[W.gods[c.pat ?? 0]];
-  return text.replace(/\{(\w+)\}/g, (_, k) => ({ they: d && d.n, their: d && NATURE[d.f].adj, city: d && FACTIONS[d.f].cap, who: e.m, me: FACTIONS[c.f].cap, god: G.n, home: W.sys[c.home].n })[k] || 'somebody');
+  return text.replace(/\{(\w+)\}/g, (_, k) => /^\d/.test(k) ? span(c, +k) : ({ they: d && d.n, their: d && NATURE[d.f].adj, city: d && FACTIONS[d.f].cap, who: e.m, me: FACTIONS[c.f].cap, god: G.n, home: W.sys[c.home].n })[k] || 'somebody');
 }
 // Pays out a reward R earned by a tale called name at a place. e: who it was about.
 function bestow(W, c, R, name, p, i, e = {}) {
@@ -56,7 +56,7 @@ function bestow(W, c, R, name, p, i, e = {}) {
 function boons(W, c, R, e = {}) {
   if (!R) return []; const l = [], d = W.civs[e.v], n = d ? d.n : 'them', s = x => `${x < 0 ? '−' : '+'}${Math.abs(x)}`;
   if (R.fx) l.push(`${fxText(R.fx)} for good`); if (R.units) l.push('Soldiers join you'); if (R.relic) l.push('A relic'); if (R.hero) l.push(`${told(W, c, R.hero.split(',')[0], e)} joins your commanders`); if (R.path !== undefined && !shutOut(c, R.path)) l.push(`The path of the ${PATHS[R.path].n} opens wider`);
-  if (R.eth) l.push(`Your people grow more ${ETHOS[R.eth[0]].n[R.eth[1] > 0 ? 1 : 0].toLowerCase()}`); if (R.op) l.push(`${s(R.op)} relations with ${n}`); if (R.net) l.push(`Spies in ${n}`); if (R.cb) l.push(`A just cause for war against ${n}`); if (R.calm) l.push(`No war with ${n} for four minutes`);
+  if (R.eth) l.push(`Your people grow more ${ETHOS[R.eth[0]].n[R.eth[1] > 0 ? 1 : 0].toLowerCase()}`); if (R.op) l.push(`${s(R.op)} relations with ${n}`); if (R.net) l.push(`Spies in ${n}`); if (R.cb) l.push(`A just cause for war against ${n}`); if (R.calm) l.push(`No war with ${n} for ${span(c, 240)}`);
   if (R.sb) l.push(`${s(R.sb)} stability now`); if (R.ws) l.push(`${s(R.ws)} war support now`); if (R.pop) l.push(`${s(Math.round(R.pop * 100))}% people`); if (R.mp) l.push(`${s(Math.round(R.mp * 100))}% manpower`); if (R.know) l.push('A step ahead in what you are studying'); if (R.favour) l.push(`${s(R.favour)} favour`);
   if (R.el) l.push(`${ELEM[R.el].n} land`); if (R.ley) l.push('A ley node'); return l;
 }
@@ -1150,7 +1150,7 @@ const SAGAS = `
 > {who} wants a field, a morning and no tricks. Take two territories by force. ^ gain conq 2
 - Take the corner back~x~fx=ws org;op=-10~It is sewn on with the wrong colour thread, on purpose. Nobody is allowed to mend it.
 - Take the banner, leave the corner~3~op=10
-> The bard has come back married, and with an invitation. Keep the peace for a minute and a half. ^ wait 90
+> The bard has come back married, and with an invitation. Keep the peace for {90}. ^ wait 90
 - Go to the wedding~3~op=14
 - Send a gift with something inside~x~fx=spy;net=30;op=-6~It is a clock. It is a very good listener.
 > {who} is retiring, and looking for somebody who understands. Reach a network of 10 abroad to arrange it quietly. ^ have net 10
@@ -1193,7 +1193,7 @@ const SAGAS = `
 > Every spring one old battlefield grows boots. In pairs, laced, all sizes. The farmer would like advice. Go and look. ^ go
 - Find out whose they are~1~eth=0 -8
 - Harvest them~x~fx=mp sup;eth=2 8~They fit. That is the unpleasant part.
-> There is a name in every one. Keep the peace for two minutes while the clerks write letters. ^ wait 120
+> There is a name in every one. Keep the peace for {120} while the clerks write letters. ^ wait 120
 - Return them to the families~2~sb=4
 - Build a wall of names~x~fx=stab ws~It is a long wall. People walk it with one hand out.
 > One pair is left. They are yours, a little worn, and dated next year. Have an army of 12. ^ have army 12
@@ -1243,7 +1243,7 @@ const SAGAS = `
 > The great choir has four hundred singers and four hundred and one voices. The last one is very good. Gather 40 influence and listen. ^ pay inf 40
 - Follow the voice~1~
 - Give it a solo~x~fx=inf stab~There is not a chair for it. There is always a chair left for it.
-> It comes from a listener who died in the third row, forty years ago, and never got to the end. Keep the peace for two minutes. ^ wait 120
+> It comes from a listener who died in the third row, forty years ago, and never got to the end. Keep the peace for {120}. ^ wait 120
 - Sing it the ending~x~fx=org stab;eth=3 8~It held the last note for a while. Then there were four hundred.
 - Ask it what else it hears~2~path=5
 > It hears everybody. It has been learning your ministers’ parts. Hold a network of 30 abroad. ^ have net 30
@@ -1326,7 +1326,7 @@ const SAGAS = `
 > There is a shed at the edge of the week with several Thursdays in it. Some are not yours. Hold a ley node to get in. ^ have ley 1
 - Take back your own~2~
 - Take them all~x~fx=org xp;sb=-5~The army now has a day that the enemy does not.
-> The thief is a boy. His mother died on a Friday. Keep the peace for two minutes and think about it. ^ wait 120
+> The thief is a boy. His mother died on a Friday. Keep the peace for {120} and think about it. ^ wait 120
 - Let him keep it~x~fx=stab inf;eth=1 -10~The country has a short week. Everybody knows why, and is rather proud of it.
 - Teach him clocks~x~fx=sci guard;path=11~He is the best you have ever had. He is never early on Fridays.
 # A motion to exist|4 10|council|f=22
@@ -1376,7 +1376,7 @@ const SAGAS = `
 > The reds want the hill. They have wanted it since before there were people to put on it. Hold three forests. ^ have forests 3
 - Give them the hill~x~fx=gdmg gdef;units=0 5 0~They hold it. They will hold it when you are a legend about compost.
 - Plant whites on it~x~fx=gdef fo;eth=1 8~There was a cold spring. Then there was pink.
-> The whites want the bees back. The bees left because of the shouting. Keep the peace for two minutes. ^ wait 120
+> The whites want the bees back. The bees left because of the shouting. Keep the peace for {120}. ^ wait 120
 - Apologise to the bees~x~fx=fo grow stab~They have accepted, in a dance. You came out of it rather well.
 - Buy other bees~x~fx=cr fo;eth=2 8~They are professionals. They do not discuss it.
 # Full tonight|4 10|omen|f=31

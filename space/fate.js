@@ -125,7 +125,7 @@ function mourn(W, p, i, n, foes) {
 const powersOf = c => Object.keys(POWERS).filter(k => c.cnt[POWERS[k].p] >= POWERS[k].need && !shutOut(c, POWERS[k].p));
 // Why a power cannot be used, or null when it can.
 function canCast(W, c, k, p, i) {
-  const P = POWERS[k]; if (c.cnt[P.p] < P.need) return `Needs ${P.need} ${P.n && PATHS[P.p].n} discoveries`; if (c.cd['*' + k] > W.t) return `Ready in ${Math.ceil(c.cd['*' + k] - W.t)} s`; if (c.r.ae < P.ae) return 'Not enough aether';
+  const P = POWERS[k]; if (c.cnt[P.p] < P.need) return `Needs ${P.need} ${P.n && PATHS[P.p].n} discoveries`; if (c.cd['*' + k] > W.t) return `Ready in ${span(c, c.cd['*' + k] - W.t)}`; if (c.r.ae < P.ae) return 'Not enough aether';
   if (!P.tg) return null; const s = W.sys[p], t = s && s.tiles[i]; if (!t) return 'Choose a target'; if (!seenTile(c, p, i) && c.who) return 'You cannot see that place';
   if (P.tg === 'own' && t.o !== c.i) return 'Only on your own land'; if (P.tg === 'ley' && !t.ly) return 'Only on a ley node'; if (P.tg === 'foe' && (t.o === c.i || t.o === WILD || !hostile(W, c.i, t.o))) return 'Only on the land of an enemy at war with you';
   if (P.do.flip && (t.o < 0 || (W.civs[t.o].home === p && W.civs[t.o].cap === i) || W.armies.some(a => a.p === p && a.at === i))) return 'Only on land without an army, and never a capital';
@@ -232,7 +232,7 @@ function crisis(W) {
 }
 // Asking the others for help against a crisis: whoever likes you, or fears it as much, does one thing about it at once.
 const helpers = (W, c) => W.civs.filter(d => d !== c && !d.dead && d.ai && met(W, c.i, d.i) && W.st[c.i][d.i] !== WAR && (W.op[d.i][c.i] + feeling(W, d, c.i) > 5 || W.st[c.i][d.i] >= PACT || d.lord === c.i));
-const noAppeal = (W, c) => !crisisNow(W) ? 'There is no crisis' : (c.apl || 0) > W.t ? `They have heard you. Again in ${Math.ceil(c.apl - W.t)} s` : !helpers(W, c).length ? 'Nobody likes you well enough' : null;
+const noAppeal = (W, c) => !crisisNow(W) ? 'There is no crisis' : (c.apl || 0) > W.t ? `They have heard you. Again in ${span(c, c.apl - W.t)}` : !helpers(W, c).length ? 'Nobody likes you well enough' : null;
 function callAll(W, c) {
   const no = noAppeal(W, c); if (no) fail(no); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.apl = W.t + 120; const X = CRISES[W.cris.i], l = helpers(W, c), kind = X.cure && { school: 'school', temple: 'temple', bloom: 'grove' }[X.cure[0]]; let n = 0;
   for (const d of l) {

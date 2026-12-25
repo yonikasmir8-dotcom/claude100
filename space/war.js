@@ -294,7 +294,7 @@ function bargain(W, c, d, give, want) {
 }
 // An ultimatum: this, or else. Refusing hands the sender a just cause for war.
 function demand(W, c, d, it) {
-  const no = legal(W, d, c, it) || (['war', 'st', 'bomb'].includes(it[0]) ? 'You cannot demand that' : W.st[c.i][d.i] !== PEACE ? 'Only at peace' : (c.ult || 0) > W.t ? `Your envoys return in ${Math.ceil(c.ult - W.t)} s` : null); if (no) fail(no); c.ult = W.t + 60; c.bad += 3; W.op[d.i][c.i] -= 12;
+  const no = legal(W, d, c, it) || (['war', 'st', 'bomb'].includes(it[0]) ? 'You cannot demand that' : W.st[c.i][d.i] !== PEACE ? 'Only at peace' : (c.ult || 0) > W.t ? `Your envoys return in ${span(c, c.ult - W.t)}` : null); if (no) fail(no); c.ult = W.t + 60; c.bad += 3; W.op[d.i][c.i] -= 12;
   if (!d.ai) return void d.offers.push({ f: c.i, k: 'demand', g: [], w: [it], till: W.t + 60 });
   const fear = (might(c) / (might(d) + 1) - 1.3) * 60 - warlike(d) * 14 + (atWar(W, d) ? 20 : 0) + worth(W, d, c, it, false) * .35;
   if (fear > 0) yieldTo(W, d, c, it); else refuse(W, d, c);
@@ -317,7 +317,7 @@ function consequences(W, c, offer, yes) {
   for (const x of V.tr) if (!W.tr.some(y => y.id === x.id) && (x.a === c.i || x.b === c.i)) lines.push(x.k === 'tribute' ? (x.b === c.i ? 'You pay them 8% of your income from now on.' : 'They pay you 8% of their income from now on.') : `${TREATY[x.k].n}: ${TREATY[x.k].t[0].toLowerCase() + TREATY[x.k].t.slice(1)}.`);
   for (const [k, p, i] of [...(offer.g || []), ...(offer.w || [])]) if (k === 'land') { const a = W.sys[p].tiles[i].o, b = V.sys[p].tiles[i].o; if (a !== b) lines.push(b === c.i ? `You gain a territory on ${W.sys[p].n}.` : `You lose a territory on ${W.sys[p].n}.`); }
   if (d.cm.length !== c.cm.length) lines.push('Your commander comes home.'); if (d.cell.length !== c.cell.length) lines.push('A prisoner goes home.');
-  for (const e of V.civs) if (e.i !== c.i && V.st[c.i][e.i] !== W.st[c.i][e.i]) lines.push(`You and ${e.n} are ${REL[V.st[c.i][e.i]]}.`); if (V.truce[c.i][f.i] > W.truce[c.i][f.i] && V.truce[c.i][f.i] > W.t) lines.push(`A truce holds for ${Math.round(V.truce[c.i][f.i] - W.t)} seconds.`);
+  for (const e of V.civs) if (e.i !== c.i && V.st[c.i][e.i] !== W.st[c.i][e.i]) lines.push(`You and ${e.n} are ${REL[V.st[c.i][e.i]]}.`); if (V.truce[c.i][f.i] > W.truce[c.i][f.i] && V.truce[c.i][f.i] > W.t) lines.push(`A truce holds for ${span(c, V.truce[c.i][f.i] - W.t)}.`);
   const op = Math.round(V.op[f.i][c.i] - W.op[f.i][c.i]), sb = Math.round(d.sb - c.sb), ws = Math.round(d.ws - c.ws), risk = RISKS[danger(V, d, g)]; if (op) lines.push(`Relations ${op > 0 ? '+' : '−'}${Math.abs(op)}.`); if (sb) lines.push(`Stability ${sb > 0 ? '+' : '−'}${Math.abs(sb)}.`); if (ws) lines.push(`War support ${ws > 0 ? '+' : '−'}${Math.abs(ws)}.`);
   if (g.cb[c.i] > W.t && !(f.cb[c.i] > W.t)) lines.push('They gain a just cause for war against you.'); if (risk !== was || risk === 'high') lines.push({ none: 'They have no wish to attack you.', low: 'War is unlikely, for now.', high: 'They are strong enough, and willing, to attack.', war: 'You are at war.' }[risk]);
   return { res, op, risk, was, no: null, lines: lines.length ? lines : ['Nothing changes.'] };
@@ -385,7 +385,7 @@ function league(W) {
   const G = DIFFS[W.diff].gang, big = W.top != null && W.t > 900 && G >= .35 ? W.civs[W.top] : null, l = W.civs.filter(c => !c.dead && c !== big && c.lord === null).map(might).sort((a, b) => b - a), tall = big && !big.dead && big.lord === null && might(big) > (l[0] || 0) * (2.4 - G * .6) ? big : W.t > 900 && G >= .35 ? vast(W, G) : null;
   const v = W.civs.filter(c => !c.dead && c.bad > 60 - G * 15 && c.lord === null).sort((a, b) => b.bad - a.bad)[0] || (G >= .35 && W.civs.find(c => !c.dead && c.lord === null && c.wo && c.wo.k === 10 && c.wo.st > 0)) || tall; if (!v || Math.random() > .04 || (W.lgAt || 0) > W.t) return;
   const m = W.civs.filter(d => d.ai && d.lord === null && met(W, d.i, v.i) && W.op[d.i][v.i] < (v.wo?.k === 10 ? 60 : v === tall ? 25 : 0) && (v.adj?.[d.i] || d.age > 7 || Math.random() < .3) && W.st[d.i][v.i] < PACT && W.st[d.i][v.i] !== WAR); if (m.length < 2) return;
-  mile(W, v, 'league', `${m.length} peoples unite against you`); W.lgAt = W.t + 600; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. War in a little over a minute.`, 'bad');
+  mile(W, v, 'league', `${m.length} peoples unite against you`); W.lgAt = W.t + 600; W.lg = { v: v.i, m: m.map(d => d.i), t: W.t + 75 }; for (const a of m) for (const b of m) if (a !== b && W.st[a.i][b.i] === PEACE) W.st[a.i][b.i] = PACT; tell(W, `A League forms against ${v.n}: ${m.map(d => d.n).join(', ')}. They will march before long.`, 'bad');
 }
 
 // ---- Every second, for the world and for each people ----
