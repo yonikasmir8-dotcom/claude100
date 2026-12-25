@@ -131,7 +131,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:right;fon
 .people button{display:flex;align-items:center;gap:10px;text-align:left;padding:5px 8px;min-height:52px;font:600 16px/1.1 var(--k-title);color:#ddd3bd;border:1px solid #ffffff10;border-radius:4px}.people [aria-pressed=true]{background:linear-gradient(#5a4726,#2b2314)!important;border-color:#f0d7a0;color:#fff1cf}
 .who_{display:grid;grid-template-rows:minmax(120px,1fr) auto;gap:14px;overflow:auto}.who_ .face_{min-height:0;overflow:hidden;border:1px solid #c39a5c60;border-radius:4px;background:#0b0d0f}.who_ h2{font-size:29px}.rules{overflow-y:auto;display:grid;gap:12px;align-content:start}.opts{border:0;margin:0;padding:0}.opts legend{font:400 15px/1 var(--k-text);color:var(--soft);padding:0 0 7px}.opts>div{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}.opts[data-key=diff]>div{grid-template-columns:1fr}.opts button{text-align:left;padding:7px 12px;min-height:40px}.opts button small{font-size:14px;margin-top:1px}.foot{display:flex;gap:12px;align-items:center}.page>.foot{grid-column:1/-1}.foot #err{flex:1}.foot .k-primary{min-width:200px}
 
-.scr .fside{background:linear-gradient(#14181a,#0f1214)}
+.scr .node .em{height:32px;overflow:hidden}.scr .fside{background:linear-gradient(#14181a,#0f1214)}
+@media(min-width:1360px){#age{max-width:290px}}
 @media(min-width:1500px){#age{max-width:360px}#right{width:320px}}
 /* ---- Small and low screens ---- */
 @media(max-width:1280px){#tray .cell{padding:2px 7px}#age{min-width:150px;padding:0 12px}#crest{max-width:200px}#crest span{font-size:18px}.cell{column-gap:6px;padding:0 4px}.cell b{font-size:17px}#clock button{min-width:36px}#atlas .k-frame{width:200px;height:101px}}
@@ -153,7 +154,7 @@ body[data-panel] #low{left:calc(12px + var(--sl));max-width:calc(100% - 24px)}bo
 #tray{left:6px;right:6px;width:auto;max-width:none;transform:none;display:grid;grid-template-columns:repeat(4,1fr);padding:14px 10px}#tray .cell{padding:4px 6px;grid-template-columns:auto;align-content:start}#tray .cell+.cell{border:0}#tray .cell .ico{display:none}#tray .cell .nm{grid-column:1}
 }
 @media(max-width:599px){
-#teach{padding:11px 14px;font-size:15.5px;gap:6px}#teach p{line-height:1.3}#teach h3{font-size:20px}#teach .row button{padding:6px 10px}
+.scr-focus .find{display:none}#teach{padding:11px 14px;font-size:15.5px;gap:6px}#teach p{line-height:1.3}#teach h3{font-size:20px}#teach .row button{padding:6px 10px}
 #nav .n-powers,#nav .n-story{display:none}
 dialog.encounter{width:100%;height:100%;max-width:none;max-height:none;border-image:none;border-radius:0;background:#14181a}dialog.encounter>.gap{margin:0;height:100%;grid-template-columns:1fr;grid-template-rows:36% 64%}.talk .k-rule,.talk .quote{display:none}.encounter .face_::after{box-shadow:inset 0 -40px 40px -20px #14181a}.talk{padding:8px 16px calc(14px + var(--sb));gap:9px;justify-content:flex-start}.talk h1{font-size:30px}.talk .lead{font-size:19px}.who h2{font-size:21px}.who{gap:12px}.who .banner{width:44px;height:auto}button.k-choice{min-height:72px;padding:8px 14px;gap:12px}.k-choice>.ico{--z:40px}.k-choice>.ico+*{padding-left:12px}.k-choice b{font-size:21px}.k-choice small{font-size:14.5px}.talk .foot{flex-wrap:wrap}.talk .foot small{flex:1 0 100%}
 dialog>header{padding:16px 16px 8px}dialog>header h2{font-size:25px}dialog>.gap{padding:8px 16px 18px}
