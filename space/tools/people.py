@@ -1,47 +1,54 @@
-# Sculpts, dresses, lights and renders every commander, and paints the event scenes, into art/people and art/scenes.
-#   pip install bpy pillow scipy     (Python 3.13)
-#   HEADS=<data folder> python tools/people.py [portrait or scene names]
-# Heads start from the MakeHuman base mesh and targets (released CC0 by the MakeHuman team): <data folder> holds base.npz
-# (v, f, m, t, uv, names from base.obj), targets.npz (from the makehuman wheel) and skins/. Only the renders ship.
-import bpy, bmesh, math, os, random, sys, time
-import numpy as np
-from mathutils import Vector as V, Matrix, Euler, noise
-from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
-HERE = os.path.dirname(os.path.abspath(__file__)); ART = HERE + '/../art/'; DATA = os.environ.get('HEADS', '.')
-B = T = None
+# Turns every painting in tools/src-art into the portraits and event plates the game loads, and lists them inside people.js.
+#   pip install pillow opencv-python-headless==4.12.0.88     then     python tools/people.py
+# Drop a file in and run this again. Names decide the use:
+#   leader-e2-03  cmdr-e2-01     a leader or a commander for era 2 (0 stone to iron, 1 medieval, 2 industrial, 3 orbital)
+#   people-21-e2                 the leader of faction 21 (its place in FACTIONS) in era 2
+#   scene-KEY  or a wide picture an event plate
+# INFO holds what a name cannot say: sex ('f' or 'm', so that names suit faces) and the words a screen reader speaks.
+import glob, json, os, re
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); SRC = HERE + '/src-art'; ART = HERE + '/../art'
+INFO = {
+    'early-clan-leader': dict(era=0, sex='f', alt='A broad-shouldered woman with long dark curls, a woven shawl and a necklace of teeth, before thatched huts at dusk'),
+    'industrial-statesman': dict(era=2, sex='m', alt='A grey-bearded man in a black frock coat and high collar, before a window on factory chimneys'),
+    'orchard-director': dict(era=2, eras=[2, 3], people=21, sex='m', alt='A stern grey-haired man in a high-collared green uniform stitched with a tree, before a glass garden dome'),
+    'veyran-envoy': dict(era=3, people=4, sex='f', alt='A dark-haired woman in crimson robes with gold sunbursts, before a window on a planet from orbit'),
+    'first-settlement': dict(scene='settlement', alt='People raising the first mud and timber houses beside a river at sunrise'),
+    'first-orbital-launch': dict(scene='launch', alt='A crowd on a hill watching the first rocket climb above a coastal city'),
+}
+try:
+    import cv2
+    CV = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+except (ImportError, AttributeError): CV = None
 
-# ---------------- the head ----------------
-def load():
-    global B, T
-    if B is None:
-        z = np.load(DATA + '/base.npz'); B = {k: z[k] for k in z.files}; T = np.load(DATA + '/targets.npz')
-def target(k): return T[f'targets/{k}.index'].astype(int), T[f'targets/{k}.vector'].astype(float) * .001
-def morph(p):
-    load(); v = B['v'].copy(); W = {}
-    def add(k, w):
-        if w: W[k] = W.get(k, 0) + w
-    m = p.get('male', 1); old = p.get('old', .3); mu = p.get('muscle', .5); we = p.get('weight', .5); race = p.get('race', {'caucasian': 1})
-    trio = lambda x, n: {f'min{n}': max(0, 1 - 2 * x), f'average{n}': 1 - abs(2 * x - 1), f'max{n}': max(0, 2 * x - 1)}
-    for g, gw in (('male', m), ('female', 1 - m)):
-        for a, aw in (('young', 1 - old), ('old', old)):
-            for r, rw in race.items(): add(f'macrodetails/{r}-{g}-{a}', gw * aw * rw)
-            for x, xw in trio(mu, 'muscle').items():
-                for y, yw in trio(we, 'weight').items(): add(f'macrodetails/universal-{g}-{a}-{x}-{y}', gw * aw * xw * yw)
-    for k, w in p.get('t', {}).items():
-        for q in ([k.replace('*', 'l'), k.replace('*', 'r')] if '*' in k else [k]): add(q, w)
-    r = max(race, key=race.get)
-    for k, w in p.get('x', {}).items():
-        for q in ([k.replace('*', 'left'), k.replace('*', 'right')] if '*' in k else [k]): add(f'expression/units/{r}/{q}', w)
-    for k, w in W.items(): i, d = target(k); v[i] += d * w
-    return v
-def flip(v): return np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1) # y up to z up, facing -y
+def face(f): # centre of the largest face in the upper half, as fractions; the usual framing if none is found
+    if CV:
+        g = cv2.cvtColor(np_of(f), cv2.COLOR_RGB2GRAY); h, w = g.shape
+        l = [(b, (x + a / 2) / w, (y + b / 2) / h) for x, y, a, b in CV.detectMultiScale(g, 1.05, 6, minSize=(w // 6, w // 6)) if y + b / 2 < h * .5]
+        if l: return tuple(round(float(q), 3) for q in max(l)[1:])
+    print('  no face found, using the usual framing:', f); return .55, .22
+def np_of(f): import numpy; return numpy.asarray(Image.open(f).convert('RGB'))
+def fit(im, w, h, cy=.5): # cover w x h, keeping cy in view
+    r = max(w / im.width, h / im.height); im = im.resize((max(w, round(im.width * r)), max(h, round(im.height * r))), Image.LANCZOS); x = (im.width - w) // 2; y = min(im.height - h, max(0, round(im.height * cy - h / 2))); return im.crop((x, y, x + w, y + h))
+def save(im, name, q): os.makedirs(os.path.dirname(f'{ART}/{name}'), exist_ok=True); im.save(f'{ART}/{name}', quality=q, method=6); made.add(os.path.normpath(f'{ART}/{name}'))
 
-def mesh(name, v, f, mat=None, uv=None, smooth=True, sub=0):
-    me = bpy.data.meshes.new(name); me.from_pydata(np.asarray(v).tolist(), [], np.asarray(f).tolist() if isinstance(f, np.ndarray) else f); me.update()
-    if uv is not None: me.uv_layers.new(name='uv').data.foreach_set('uv', np.asarray(uv, np.float32).ravel())
-    if smooth: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
-    if mat: me.materials.append(mat)
-    if sub: q = o.modifiers.new('s', 'SUBSURF'); q.levels = q.render_levels = sub
-    return o
+made = set(); people = []; scenes = {}
+for f in sorted(glob.glob(SRC + '/*.*')):
+    k = os.path.splitext(os.path.basename(f))[0]
+    if not re.fullmatch(r'[\w-]+', k) or not f.lower().endswith(('.webp', '.png', '.jpg', '.jpeg')): print('skipped', f); continue
+    i = INFO.get(k, {}); im = Image.open(f).convert('RGB')
+    if 'scene' in i or k.startswith('scene-') or im.width > im.height:
+        s = i.get('scene') or k.removeprefix('scene-'); save(fit(im, 1280, 720), f'scenes/{s}.webp', 78); save(fit(im, 640, 360), f'scenes/{s}-s.webp', 74); scenes[s] = i.get('alt', ''); continue
+    m = re.fullmatch(r'(leader|cmdr)-e([0-3])-\w+', k); n = re.fullmatch(r'people-(\d+)-e([0-3])', k)
+    if not (m or n or 'era' in i): print('skipped, the name says no era:', k); continue
+    x, y = face(f); W, H = im.size; s = W * .66; # the detector leans towards the turned side of the head
+    a = min(max(0, W * (x - .045) - s / 2), W - s); b = max(0, H * y - s * .44)
+    save(im.crop((round(a), round(b), round(a + s), round(b + s))).resize((280, 280), Image.LANCZOS), f'people/{k}-s.webp', 82); save(fit(im, 720, 900), f'people/{k}.webp', 80)
+    e = i.get('era', int((m or n)[2]) if m or n else 0)
+    people.append({'k': k, 'e': i.get('eras', [e]), 'x': x, 'y': y, **({'p': i.get('people', int(n[1]) if n else 0)} if n or 'people' in i else {}), **({'cmd': 1} if m and m[1] == 'cmdr' else {}), **({'sex': i['sex']} if 'sex' in i else {}), 'alt': i.get('alt', '')})
+for f in glob.glob(ART + '/people/*.webp') + glob.glob(ART + '/scenes/*.webp'):
+    if os.path.normpath(f) not in made: os.remove(f) # its painting is gone
+p = HERE + '/../people.js'; s = open(p).read(); a, z = '// <art>', '// </art>'
+body = 'const PAINTED = [\n' + ''.join('  ' + json.dumps(q, ensure_ascii=False) + ',\n' for q in people) + '];\nconst PLATES = ' + json.dumps(dict(sorted(scenes.items())), ensure_ascii=False, indent=2) + ';\n'
+open(p, 'w').write(s[:s.index(a)] + a + ' written by tools/people.py, do not edit between these marks\n' + body + s[s.index(z):])
+print(len(people), 'portraits,', len(scenes), 'scenes,', sum(os.path.getsize(f) for f in made) // 1024, 'KB')
