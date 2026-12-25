@@ -1,0 +1,100 @@
+/* Type Three interface kit: graphite glass, bronze hairlines, one icon family. Load it before style.css. The images and the icon positions come from tools/art.py. */
+:root{--k-deep:#0f1214;--k-panel:#14181a;--k-raise:#22272a;--k-well:#0b0d0f;--k-bronze:#c39a5c;--k-bright:#f0d7a0;--k-ivory:#f0e7d2;--k-soft:#b8b0a0;--k-good:#8fd07a;--k-bad:#ee7465;--k-warn:#e6b04d;--k-line:#c39a5c40;--k-rule:#ffffff17;--k-title:"Crimson Pro",Georgia,serif;--k-text:"Saira Semi Condensed","Arial Narrow",system-ui,sans-serif}
+
+/* Panels. The colour under each image is what shows until it has loaded; its radius stays inside the cut corner. */
+.plate,.plate.lite,.tip{border:1px solid transparent;color:var(--k-ivory)}
+.plate{background:#14181a99;border-radius:16px;border-image:url(art/ui/plate.webp) 56 fill/28px/0 round;box-shadow:0 6px 18px #000a}
+.plate.lite,.tip{background:#14181a99;border-radius:9px;border-image:url(art/ui/lite.webp) 28 fill/14px/0 stretch;box-shadow:0 3px 9px #0009}
+.well{background:var(--k-well);background:linear-gradient(#090b0ce6,#101416e6);border:1px solid #ffffff14;border-top-color:#000;border-radius:4px;box-shadow:inset 0 2px 5px #000a}
+.strip{background:var(--k-deep);background:url(art/ui/grain.webp) 0 0/128px,linear-gradient(#1b2023f7,#101315f7);border-bottom:1px solid var(--k-line);border-image:linear-gradient(90deg,#c39a5c33,#d8b878 18% 82%,#c39a5c33) 1;border-width:0 0 1px;box-shadow:0 3px 12px #0009,inset 0 1px #ffffff12}
+/* a thin divider between groups in a strip or a row */
+.k-sep{flex:none;align-self:center;width:1px;height:28px;background:linear-gradient(#c39a5c00,#c39a5c80 30% 70%,#c39a5c00)}
+
+/* Title rule: two hairlines and a laurel. <div class="k-rule"></div>, or class="k-rule plain" for the line alone */
+.k-rule{display:flex;align-items:center;gap:10px;height:24px;margin:2px 0;color:var(--k-bronze)}
+.k-rule::before,.k-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#c39a5c00,#c39a5cb0)}.k-rule::after{transform:scaleX(-1)}
+.k-rule>.ico{order:0}.k-rule::before{order:-1}.k-rule::after{order:1}
+.k-rule.plain{height:1px;margin:10px 0;gap:0}.k-rule.plain::before{background:linear-gradient(90deg,#c39a5c80,#c39a5c10)}.k-rule.plain::after{display:none}
+
+/* Pictures: a dark mount with a bronze hairline laid over the edge of whatever is inside */
+.k-frame{position:relative;display:block;overflow:hidden;border-radius:4px;background:var(--k-well);box-shadow:0 2px 8px #0009}
+.k-frame>img,.k-frame>canvas,.k-frame>svg{display:block;width:100%;height:100%;object-fit:cover}
+.k-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;border:1px solid #a88a56;border-top-color:#dcbd80;border-bottom-color:#6d5633;box-shadow:inset 0 0 0 2px #0b0d0fd9,inset 0 0 0 3px #c39a5c4d,inset 0 -24px 30px -18px #000a}
+
+/* Selection brackets around anything. They sit outside the box and take no space. */
+.k-sel{position:relative}
+.k-sel::before{content:"";position:absolute;inset:-5px;pointer-events:none;--b:var(--k-bright);--a:conic-gradient(var(--b) 0 0);background:var(--a) 0 0/14px 2px,var(--a) 0 0/2px 14px,var(--a) 100% 0/14px 2px,var(--a) 100% 0/2px 14px,var(--a) 0 100%/14px 2px,var(--a) 0 100%/2px 14px,var(--a) 100% 100%/14px 2px,var(--a) 100% 100%/2px 14px;background-repeat:no-repeat;filter:drop-shadow(0 0 3px #000)}
+
+/* Buttons. Plain button: quiet graphite. .k-primary: the one main action of a view. .go: consent. .war: refuse or attack. [aria-pressed=true]: chosen. .bare: no plate. */
+button{font:600 17px/1.15 var(--k-title);color:var(--k-ivory);min-height:36px;padding:6px 14px;margin:0;border:1px solid transparent;border-radius:9px;background:#22272a;border-image:url(art/ui/btn.webp) 24 fill/12px/0 stretch;text-shadow:0 1px 2px #000c;cursor:pointer;transition:filter .12s,transform .08s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button[aria-pressed=true],button[aria-selected=true],button[aria-current]{background:#43361f;border-image-source:url(art/ui/lit.webp);color:#fff1cf}
+button.go{background:#154543;border-radius:17px;border-image:url(art/ui/teal.webp) 48 fill/24px/0 round stretch;color:#eafaf0}
+button.war{background:#591b1f;border-radius:17px;border-image:url(art/ui/crimson.webp) 48 fill/24px/0 round stretch;color:#fff0e6}
+button.k-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;font-size:19px;padding:7px 20px;min-height:44px;background:#c39a5c;border-image-source:url(art/ui/bronze.webp);color:#1c1306;text-shadow:0 1px #ffe9b880}
+button.k-primary::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:-4px}
+button.k-primary .ico{filter:brightness(.1)}button.k-primary small{color:#3d2b10}
+button.bare,button.plain{background:none;border-image:none;border-color:transparent;border-radius:4px}button.bare{padding:0;min-width:36px}button.plain{color:var(--k-soft)}
+@media(hover:hover){button:hover:not(:disabled,[aria-disabled=true]){filter:brightness(1.18)}button.bare:hover:not(:disabled),button.plain:hover:not(:disabled){background:#ffffff12;color:var(--k-ivory);filter:none}}
+button:active:not(:disabled,[aria-disabled=true]){transform:translateY(1px);filter:brightness(.86)}
+button:disabled,button[aria-disabled=true]{cursor:default;color:#a8a294;text-shadow:none;background:#1a1d1f;border-image-source:url(art/ui/btn.webp);border-image-slice:24 fill;border-image-width:12px;filter:saturate(.4) brightness(.85)}
+button.bare:disabled,button.plain:disabled{background:none;border-image:none}
+button:disabled .ico,button[aria-disabled=true] .ico{opacity:.45}
+:focus-visible{outline:2px solid var(--k-bright);outline-offset:2px;box-shadow:0 0 0 5px #000a}
+/* The big two part choice: <button class="go k-choice"><i class="ico s56 ico-peace"></i><span><b>Accept</b><small>...</small></span></button> */
+button.k-choice{display:flex;align-items:center;gap:18px;width:100%;min-height:88px;padding:12px 22px;text-align:left}
+.k-choice>.ico+*{flex:1;border-left:1px solid #e6c98c8c;padding-left:18px}.k-choice b{display:block;font:600 25px/1.15 var(--k-title)}.k-choice small{display:block;font:400 16px/1.35 var(--k-text);color:#efe6d3;margin-top:3px}
+
+/* Square tab */
+.tab56{width:56px;height:56px;min-height:56px;padding:0;display:inline-grid;place-items:center;position:relative;flex:none}
+
+/* Navigation bar: <nav class="k-nav"><button aria-pressed="true"><i class="ico s24 ico-planet"></i><span>Planet</span></button>... */
+.k-nav{display:flex;background:var(--k-deep);background:url(art/ui/grain.webp) 0 0/128px,linear-gradient(#1b2023f7,#0f1214f7);border-top:1px solid var(--k-bronze);border-image:linear-gradient(90deg,#c39a5c33,#d8b878 18% 82%,#c39a5c33) 1;border-width:1px 0 0;box-shadow:0 -3px 12px #0009}
+.k-nav>button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;position:relative;min-height:54px;padding:4px 10px;background:none;border:0;border-image:none;border-radius:0;color:#dcd3be;font-size:18px;white-space:nowrap}
+.k-nav>button+button::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:linear-gradient(#c39a5c00,#c39a5c70 30% 70%,#c39a5c00)}
+.k-nav>button:is([aria-pressed=true],[aria-current]){color:var(--k-bright);background:radial-gradient(60% 90% at 50% 100%,#c9964a75,#c9964a00) no-repeat}
+.k-nav>button:is([aria-pressed=true],[aria-current])::after{content:"";position:absolute;left:4%;right:4%;bottom:0;height:7px;background:conic-gradient(from 135deg at 50% 0,var(--k-bright) 90deg,#0000 0) 50% 100%/10px 5px no-repeat,linear-gradient(90deg,#f0d7a000,#f0d7a0 25% 75%,#f0d7a000) 0 100%/100% 2px no-repeat;filter:drop-shadow(0 0 5px #e3a94fcc)}
+.k-nav.side{flex-direction:column;border-width:0 1px 0 0}.k-nav.side>button+button::before{inset:0 14% auto;width:auto;height:1px;background:linear-gradient(90deg,#c39a5c00,#c39a5c70 30% 70%,#c39a5c00)}
+@media(max-width:899px){.k-nav>button{flex-direction:column;gap:1px;font:600 13px/1.1 var(--k-text);padding:5px 2px 7px;min-width:0}.k-nav>button>span{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+
+/* Bars: <div class="bar"><i style="width:40%"></i></div>; .gold .good .bad set the colour, otherwise the player's */
+.bar{height:8px;padding:1px;border-radius:4px;overflow:hidden;background:#07090a;box-shadow:inset 0 1px 2px #000,0 0 0 1px #ffffff1c}
+.bar>i{display:block;height:100%;border-radius:3px;background:linear-gradient(#fff6,#fff1 45%,#0003) var(--fill,var(--me,#c39a5c));transition:width .25s linear}
+.bar.gold{--fill:#cfa04f}.bar.good{--fill:#5fa352}.bar.bad{--fill:#c8483c}
+
+/* Inputs, scroll bars */
+input:not([type=range],[type=checkbox],[type=radio]),select,textarea{font:400 16px/1.3 var(--k-text);color:var(--k-ivory);min-height:40px;padding:7px 12px;width:100%;border:1px solid #ffffff24;border-top-color:#000;border-radius:4px;background:#0b0d0f;box-shadow:inset 0 2px 5px #000a;user-select:text;-webkit-user-select:text}
+::placeholder{color:#9b9587;opacity:1}
+input[type=range],input[type=checkbox],input[type=radio],progress{accent-color:var(--k-bronze)}
+*{scrollbar-width:thin;scrollbar-color:#7d6239 #0b0d0f80}
+
+/* Icons: <i class="ico s24 ico-fo"></i>, always decorative (put the word beside it, or an aria-label on the button) */
+.ico{--z:32px;display:inline-block;flex:none;vertical-align:middle;width:var(--z);height:var(--z);background:url(art/ui/icons80.webp) calc(var(--x,9)*-1*var(--z)) calc(var(--y,99)*-1*var(--z))/calc(10*var(--z)) auto no-repeat;pointer-events:none}
+.ico.s16{--z:16px}.ico.s20{--z:20px}.ico.s24{--z:24px}.ico.s40{--z:40px}.ico.s56{--z:56px}.ico.s72{--z:72px}
+.ico:is(.s16,.s20,.s24){background-image:url(art/ui/icons48.webp)}.ico:is(.s56,.s72){background-image:url(art/ui/icons144.webp)}
+@media(min-resolution:2.1dppx){.ico:is(.s20,.s24){background-image:url(art/ui/icons80.webp)}.ico:not(.s16,.s20,.s24){background-image:url(art/ui/icons144.webp)}}
+/* icons: written by tools/art.py */
+.ico-fo{--x:0;--y:0} .ico-ma{--x:1;--y:0} .ico-cr{--x:2;--y:0} .ico-en{--x:3;--y:0} .ico-ex{--x:4;--y:0}
+.ico-inf{--x:5;--y:0} .ico-sci{--x:6;--y:0} .ico-ae{--x:7;--y:0} .ico-pop{--x:8;--y:0} .ico-mp{--x:9;--y:0}
+.ico-sb{--x:0;--y:1} .ico-ws{--x:1;--y:1} .ico-ax{--x:2;--y:1} .ico-cp{--x:3;--y:1} .ico-realm{--x:4;--y:1}
+.ico-focus{--x:5;--y:1} .ico-research{--x:6;--y:1} .ico-build{--x:7;--y:1} .ico-recruit{--x:8;--y:1} .ico-plans{--x:9;--y:1}
+.ico-space{--x:0;--y:2} .ico-nations{--x:1;--y:2} .ico-spies{--x:2;--y:2} .ico-powers{--x:3;--y:2} .ico-story{--x:4;--y:2}
+.ico-ledger{--x:5;--y:2} .ico-maps{--x:6;--y:2} .ico-menu{--x:7;--y:2} .ico-battle{--x:8;--y:2} .ico-offer{--x:9;--y:2}
+.ico-ultimatum{--x:0;--y:3} .ico-nuke{--x:1;--y:3} .ico-crisis{--x:2;--y:3} .ico-quest{--x:3;--y:3} .ico-event{--x:4;--y:3}
+.ico-crossroads{--x:5;--y:3} .ico-idle{--x:6;--y:3} .ico-nofocus{--x:7;--y:3} .ico-builder{--x:8;--y:3} .ico-prisoner{--x:9;--y:3}
+.ico-age{--x:0;--y:4} .ico-supply{--x:1;--y:4} .ico-unrest{--x:2;--y:4} .ico-peace{--x:3;--y:4} .ico-vote{--x:4;--y:4}
+.ico-trait{--x:5;--y:4} .ico-doctrine{--x:6;--y:4} .ico-p0{--x:7;--y:4} .ico-p1{--x:8;--y:4} .ico-p2{--x:9;--y:4}
+.ico-p3{--x:0;--y:5} .ico-p4{--x:1;--y:5} .ico-p5{--x:2;--y:5} .ico-p6{--x:3;--y:5} .ico-p7{--x:4;--y:5}
+.ico-p8{--x:5;--y:5} .ico-p9{--x:6;--y:5} .ico-p10{--x:7;--y:5} .ico-p11{--x:8;--y:5} .ico-attack{--x:9;--y:5}
+.ico-hold{--x:0;--y:6} .ico-move{--x:1;--y:6} .ico-dig{--x:2;--y:6} .ico-star{--x:3;--y:6} .ico-skull{--x:4;--y:6}
+.ico-shield{--x:5;--y:6} .ico-speed{--x:6;--y:6} .ico-gun{--x:7;--y:6} .ico-horse{--x:8;--y:6} .ico-foot{--x:9;--y:6}
+.ico-support{--x:0;--y:7} .ico-planet{--x:1;--y:7} .ico-galaxy{--x:2;--y:7} .ico-forces{--x:3;--y:7} .ico-more{--x:4;--y:7}
+.ico-housing{--x:5;--y:7} .ico-garrison{--x:6;--y:7} .ico-territory{--x:7;--y:7} .ico-settlement{--x:8;--y:7} .ico-port{--x:9;--y:7}
+.ico-anchor{--x:0;--y:8} .ico-farm{--x:1;--y:8} .ico-mine{--x:2;--y:8} .ico-diplomacy{--x:3;--y:8} .ico-leaf{--x:4;--y:8}
+.ico-fleet{--x:5;--y:8} .ico-back{--x:6;--y:8} .ico-close{--x:7;--y:8} .ico-chevron{--x:8;--y:8} .ico-search{--x:9;--y:8}
+.ico-gear{--x:0;--y:9} .ico-play{--x:1;--y:9} .ico-pause{--x:2;--y:9} .ico-zoomin{--x:3;--y:9} .ico-zoomout{--x:4;--y:9}
+.ico-up{--x:5;--y:9} .ico-down{--x:6;--y:9} .ico-check{--x:7;--y:9} .ico-lock{--x:8;--y:9} .ico-laurel{--x:9;--y:9}
+/* end icons */
+
+@media(pointer:coarse){button,input:not([type=range],[type=checkbox],[type=radio]),select{min-height:44px}button.bare{min-width:44px}}
+@media(prefers-reduced-motion:reduce){button,.bar>i{transition:none}}
+@media(forced-colors:active){.ico{forced-color-adjust:none}button,.plate{border-color:ButtonText}}
