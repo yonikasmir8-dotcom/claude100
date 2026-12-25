@@ -5,6 +5,7 @@ if (typeof module !== 'undefined') Object.assign(globalThis, require('./tales.js
 // ---- The engine of memory ----
 // if: every key must hold. f peoples, path main paths, cnt [path, discoveries], gv governments, eth [scale, at least; negative means at most], war 0 or 1, low / high stability, got [a count of COUNT, at least],
 // ev "key:choices" (any of a list) and at least gap seconds ago, no "key" (never answered that way), cross "Name:choice", tale "Quest", om an omen, pat has a patron god,
+// mem: who remembers this about you (see MEMO in war.js), at least gap or 240 seconds ago. {who} is then what they remember.
 // who: the other people a tale is about. near, foe, friend, rival (a commander who hates you), same (whoever the earlier tale was about) or f12 (that people, once met).
 const CHAIN_GAP = 300;
 const recalls = (c, s) => s.split(',').map(x => { const [k, l] = x.split(':'), h = c.ch && c.ch[k]; return h && (!l || l.includes(h[0])) ? h : null; }).find(Boolean) || null;
@@ -16,6 +17,7 @@ function befits(W, c, w) {
   if ((w.om && !W.om.some(o => OMENS[o].n === w.om)) || (w.no && recalls(c, w.no)) || (w.tale && !c.end.some(e => QUESTS[e[0]].n === w.tale))) return null;
   if (w.cross && !c.crd.some(([i, k]) => { const [n, l] = w.cross.split(':'); return CROSS[i].n === n && (!l || l.includes(k)); })) return null;
   const h = w.ev && recalls(c, w.ev); if (w.ev && (!h || W.t - h[1] < (w.gap ?? CHAIN_GAP))) return null;
+  if (w.mem) { const l = W.civs.filter(d => met(W, c.i, d.i)).flatMap(d => (d.mem || []).filter(m => m.f === c.i && m.k === w.mem && W.t - m.t >= (w.gap ?? 240)).map(m => ({ v: d.i, ...(m.x && { m: m.x }) }))); return l.length ? pick(l) : null; }
   if (!w.who) return out;
   if (w.who === 'same') { const d = h && W.civs[h[2]]; return d && !d.dead ? { v: d.i, ...(h[3] && { m: h[3] }) } : null; }
   const l = W.civs.filter(d => met(W, c.i, d.i) && c.lord !== d.i && d.lord !== c.i);
@@ -25,10 +27,11 @@ function befits(W, c, w) {
 }
 // The next happening for a people, or null. What follows from an earlier choice mostly comes first.
 function nextTale(W, c) {
-  const l = []; EVENTS.forEach((E, i) => { if (c.age < E.a[0] || c.age > E.a[1] || c.evd.includes(i) || (E.k && c.ch && c.ch[E.k])) return; const s = befits(W, c, E.if); if (s) l.push([i, s, !E.if ? 1 : E.if.ev ? 7 : 3]); });
+  const l = []; EVENTS.forEach((E, i) => { if (c.age < E.a[0] || c.age > E.a[1] || c.evd.includes(i) || (E.k && c.ch && c.ch[E.k])) return; const s = befits(W, c, E.if); if (s) l.push([i, s, !E.if ? 1 : E.if.ev || E.if.mem ? 7 : 3]); });
   if (!l.length) { c.evd = []; return null; } const next = l.filter(x => x[2] === 7), [i, s] = weighted(next.length && Math.random() < .6 ? next : l, x => x[2]); return { i, ...s };
 }
 // e: the event or quest a text belongs to. Fills in who it is about.
+const taleOf = k => EVENTS.findIndex(E => E.k === k);
 function told(W, c, text, e = {}) {
   if (!text.includes('{')) return text; const d = W.civs[e.v], G = GODS[W.gods[c.pat ?? 0]];
   return text.replace(/\{(\w+)\}/g, (_, k) => ({ they: d && d.n, their: d && NATURE[d.f].adj, city: d && FACTIONS[d.f].cap, who: e.m, me: FACTIONS[c.f].cap, god: G.n, home: W.sys[c.home].n })[k] || 'somebody');
@@ -63,7 +66,7 @@ const TALLY = { dock: c => c.s.b.dock + c.s.b.market, fort: c => c.s.b.fort, cel
 // ---- Reading the short forms ----
 // "key=value;key=value" into an object. Lists of numbers are parted by spaces, effects are names from FX, "-" before one turns it round.
 const weigh = (keys, n) => { const o = {}; for (const k of keys.split(' ')) { const neg = k[0] === '-', q = neg ? k.slice(1) : k, v = steps(q, n)[q]; o[q] = +((o[q] || 0) + (neg ? -v : v)).toFixed(3); } return o; };
-const WORDS = ['ev', 'no', 'cross', 'tale', 'om', 'who', 'hero', 'el'], LISTS = ['f', 'path', 'gv', 'cnt', 'eth', 'units'];
+const WORDS = ['mem', 'ev', 'no', 'cross', 'tale', 'om', 'who', 'hero', 'el'], LISTS = ['f', 'path', 'gv', 'cnt', 'eth', 'units'];
 const pairs = (s, fx = 1) => { const o = {}; for (const p of s.split(';').map(x => x.trim()).filter(Boolean)) { const [k, v] = p.split('='); o[k] = v === undefined ? 1 : k === 'fx' ? weigh(v, fx) : k === 'give' ? Object.fromEntries(v.split(',').map(x => { const [r, n] = x.trim().split(' '); return [r, +n]; })) : k === 'got' ? [v.split(' ')[0], +v.split(' ')[1]] : WORDS.includes(k) ? v : LISTS.includes(k) && !(k === 'path' && fx < 1) ? v.split(' ').map(Number) : +v; } return o; };
 const blocks = s => s.trim().split(/\n(?=# )/).map(b => b.split('\n').map(x => x.trim()).filter(Boolean)), cells = (s, by) => s.split(by).map(x => x.trim());
 
@@ -1027,6 +1030,111 @@ The chief of police has come to see you. There has been no crime since spring. H
 - Send twice what they ask~cr -60~~op=35;fx=vote
 - Send what they ask~cr -30~~op=18
 - Write back about the weather~~~op=-12
+# well|One well, two families|0 0|village
+You have been here for less than an hour. The Harrows found the well. The Dunns dug it out. Each has brought an axe, and everyone is looking at you.
+- It belongs to whoever digs~ma 20~fac~eth=1 6
+- It belongs to everyone~fo 20~grow~eth=1 -6;sb=5
+- Let them settle it themselves~inf 8~~sb=-4
+# well2|The Harrow and Dunn Company|2 4|market|ev=well:0;gap=240
+The diggers of the first well have been charging for water ever since. They now own eleven wells, two bridges and most of a judge.
+- Tax them at last~cr 70~~sb=4
+- Give them the harbour too~cr 25~cr~fx=cr;eth=1 8
+- Fill in the first well, in public~ma -20~stab~eth=1 -10
+# well3|The oldest law|2 4|council|ev=well:1;gap=240
+A stranger is caught drinking without asking. The crowd is not angry with him. It is angry with the guard, and it quotes you, word for word.
+- Carve it over the city gate~ma -20~~fx=stab
+- Extend it to bread~fo -30~grow~sb=6
+- Remind them that you also own the guard~~org~sb=-6
+# well4|The Harrows remember|2 4|storm|ev=well:2;gap=240
+Nobody by the name of Dunn has been seen since the first winter. A child digging by the well has found out why.
+- Read all their names aloud~inf 14~stab~eth=1 -8
+- Try the oldest Harrow~~~sb=8;eth=1 8
+- Fill it in quietly~~~sb=-6
+# held|The ones who stood at the fence|1 3|coronation|ev=raid1:0;gap=240
+The people who beat off the first raiders have grown old and very loud. They would like a day named after them, and they still have the clubs.
+- Give them their day~fo -20~ws~fx=ws;sb=4
+- Give them recruits instead~~xp~units=3 0 0
+- Give them chairs~~stab
+# burned|The house nobody rebuilt|1 3|storm|ev=raid1:1;gap=240
+One house from the first raid was left as it was. Children dare each other to touch the door. Tonight someone has lit a fire in it.
+- Raise a wall where it stood~ma -30~gdef~fx=gdef
+- Give the house to whoever lit the fire~~grow~eth=1 -6
+- Hunt the ones who did it, even now~~gdmg~ws=10;eth=0 8
+# mercy|A letter without a seal|2 9|council|mem=mercy
+{who} of {they} was your prisoner, and went home on your horse. The letter says only which gate will be unguarded, and on what night. It is not signed. It does not need to be.
+- Use it~~~net=35;op=-6
+- Burn it, and write back about the horse~~stab~op=20
+- Show it to {they}~inf 15~~op=12;sb=-4
+# cruel|What {city} calls you now|2 9|omen|mem=cruel
+In {city} there is a puppet with your face. It is hanged every evening at seven, beside a small wooden {who}. The children know all the lines.
+- Send a better hat for it~inf 10~~op=6
+- Ban the puppet, at home~~guard~sb=-5
+- Let them be afraid~~ws~eth=0 10;op=-10
+# tore|A clause in the margin|2 9|council|mem=tore
+The clerks of {they} have sent a new treaty. It is the old one, the one you tore: {who}. They have glued it together, and added a line about glue.
+- Sign it again, and mean it~inf -10~~op=24;calm
+- Sign it with a smile~cr 30~~op=8
+- Send back the glue~~ws~op=-12
+# kept|Ten thousand dull mornings|2 9|harbour|mem=kept
+Nothing has happened on the border with {they} for so long that the guards have married each other. The treaty has worn thin where people touch it for luck.
+- Open the border for a week~fo -20~cr~op=15
+- Ask them to teach at your schools~~sci~know=.35
+- Post new guards~~guard
+# betrayed|An empty chair at the table|3 10|council|mem=betrayed
+{they} set a place for you at every council. The chair is turned to the wall. Everyone else has started to ask what you did.
+- Tell them the truth~inf -15~stab~sb=6;op=10
+- Tell them a better story~cr -30~vote~net=10
+- Ask for the chair~~ws~op=-8;eth=0 6
+# sacked|The keys of {city}|2 10|siege|mem=sacked
+An old woman has walked from {city} to give you the keys of her house. It is yours now, she says. She would like you to see to the roof.
+- Mend the roof~ma -40~~op=16;sb=5
+- Give her the city back, on paper~inf -20~~op=30
+- Keep the keys~cr 40~~op=-8;eth=0 5
+# helped|The soldiers who came when asked|2 10|battle|mem=helped
+{they} have put up a stone for your dead on their own hill. They have spelled every name correctly. They must have asked somebody.
+- Go there yourself~fo -20~~op=18;ws=6
+- Send masons to add theirs to yours~ma -25~~fx=org;op=10
+- Send a bill~cr 60~~op=-14
+# yielded|A habit of giving way|2 9|market|mem=squeezed
+{they} asked once, and you paid. The merchants have noticed. This morning the fish seller asked for double, and looked you in the eye.
+- Never again~~ws~fx=gdef;eth=0 8
+- Pay for the fish~cr -20~stab
+- Ask {they} for it back~~~cb;op=-10
+# defied|The answer that went round the world|2 9|coronation|mem=defied
+You told {they} no. It has been set to music. It is not good music, but people stand up for it.
+- Make it the anthem~inf 12~ws~fx=ws
+- Write to {they}, politely~cr -15~~op=15
+- Tax the sheet music~cr 35
+# burning|A shadow on a wall in {city}|7 10|nuke|mem=nuked
+There is a wall in {city} with the outline of somebody sitting. They have built a glass house around it. An invitation has come, for you alone.
+- Go~inf -20~~op=30;sb=-6;eth=1 -10
+- Send flowers~cr -30~~op=8
+- Do not answer~~guard~op=-10
+# charter|The first colony asks for its charter|7 10|colony|got=worlds 2
+Forty people, one dome and a great deal of dust. They have a flag already. They would like to know whose it is.
+- The crown’s: everything it digs comes home~ma 60~ma~sb=-3
+- Its own: let it write its own laws~inf 20~grow~sb=4
+- A company’s: shares are on sale tomorrow~cr 90~cr
+# dome|Forty people, and then four million|8 10|colony|ev=charter:0;gap=400
+The mines of the first colony are the deepest anyone has dug. A song has come up from the lowest one. The guards have stopped reporting it, and have started to hum.
+- Halve the quotas~ma -80~stab~sb=10
+- Send more guards~~guard~sb=-8;fx=ma
+- Send somebody who can sing~inf -15~~sb=4;fx=inf
+# dome2|The colony votes|8 10|colony|ev=charter:1;gap=400
+The first colony has written its laws, its poetry and a letter. It would like to be your friend, instead of your child.
+- Let it go, and send bread~fo -60~inf~sb=12;fx=stab
+- Ask it to stay, and offer a seat~inf -30~~fx=sci;path=9
+- Remind it who sends the air~~ws~sb=-10;fx=ex
+# dome3|Shares in the sky|8 10|market|ev=charter:2;gap=400
+The company that owns the first colony has posted its best year. It has also posted a price for air. Somebody is behind on their payments.
+- Buy them out~cr -120~stab~sb=8;fx=grow
+- Buy shares~cr -40~cr~fx=cr;sb=-5
+- Let the market breathe~cr 80~~sb=-8
+# watcher|Something taps on the glass|8 10|contact|got=worlds 3;gap=0
+It is not one of the peoples. It is standing outside the furthest dome, without a suit, and it is holding a charter. It looks a great deal like the one you signed.
+- Let it in~~~know=.8;sb=-5;path=11
+- Hold up your copy~inf -20~~fx=guard;path=6
+- Turn off the lights and wait~~stab~sb=-2
 `;
 for (const b of blocks(RETURNS)) {
   const [k, n, a, scene, w] = cells(b[0].slice(2), '|');
@@ -1384,4 +1492,4 @@ Everything has been written down, in two columns. It is astonishing what was in 
 The shadow on the dial has been asked to be more exact.|The almanac has printed tomorrow, with corrections.|It is the same time everywhere, by law. Noon has gone to court over it.|This has happened before. The second time, people brought sandwiches.|You have borrowed ten years from your grandchildren. They have borrowed them back.|The present has been extended, with a gallery and a small café.|You have rolled a star back to its youth. It has made all the same friends.|It is one minute to. It has been one minute to for as long as anybody would like.
 `.trim().split('\n').map(l => l.split('|'));
 const ageText = c => c.main >= 0 && c.age >= 3 ? VOICES[c.main][c.age - 3] : AGES[c.age].t;
-if (typeof module !== 'undefined') module.exports = { befits, nextTale, told, bestow, boons, TALLY, cureOf, crisisNow, BLENDS, blends, VOICES, ageText };
+if (typeof module !== 'undefined') module.exports = { taleOf, befits, nextTale, told, bestow, boons, TALLY, cureOf, crisisNow, BLENDS, blends, VOICES, ageText };

@@ -73,7 +73,10 @@ function favour(W, c, i, d) {
     else if (was >= n && v < n) recalc(W, c);
   if (was > -40 && v <= -40) msg(W, c, `${G.n}, ${G.d}, is angry with you.`, 'bad');
 }
-function muster(W, c, u, p = c.home, at = c.cap) { W.armies.push({ id: W.id++, o: c.i, p, at, path: [], g: 0, u: force(...u), or: .9, su: 1, xp: perk(c, 'veterans') ? .4 : .1, pl: c.plan[p] ? 1 : 0 }); }
+// Those who come without being trained still have to be led and fed: beyond half as many again as the realm can keep under arms, few arrive.
+function muster(W, c, u, p = c.home, at = c.cap) {
+  if (c.s) { const n = u.reduce((a, b) => a + b, 0), room = Math.max(1.5 + c.age * .5, limit(c) * 1.5 - c.s.army); if (n > room) u = u.map(x => x * room / n); c.s.army += Math.min(n, room); }
+  W.armies.push({ id: W.id++, o: c.i, p, at, path: [], g: 0, u: force(...u), or: .9, su: 1, xp: perk(c, 'veterans') ? .4 : .1, pl: c.plan[p] ? 1 : 0 }); }
 function relic(W, c, r) { if (r === undefined) { const l = RELICS.map((_, i) => i).filter(i => !W.civs.some(d => d.rel.includes(i))); if (!l.length) return; r = pick(l); } c.rel.push(r); recalc(W, c); msg(W, c, `You hold ${RELICS[r][0]}. ${fxText(RELICS[r][1])}.`, 'good'); }
 
 // ---- Elements: fire, rain, frost, storm, rot, bloom and shade, reacting with each other and the ground ----
@@ -228,9 +231,9 @@ function crisis(W) {
   }
 }
 // Asking the others for help against a crisis: whoever likes you, or fears it as much, does one thing about it at once.
-const helpers = (W, c) => W.civs.filter(d => d !== c && !d.dead && d.ai && met(W, c.i, d.i) && W.st[c.i][d.i] !== WAR && (W.op[d.i][c.i] > 5 || W.st[c.i][d.i] >= PACT || d.lord === c.i));
+const helpers = (W, c) => W.civs.filter(d => d !== c && !d.dead && d.ai && met(W, c.i, d.i) && W.st[c.i][d.i] !== WAR && (W.op[d.i][c.i] + feeling(W, d, c.i) > 5 || W.st[c.i][d.i] >= PACT || d.lord === c.i));
 const noAppeal = (W, c) => !crisisNow(W) ? 'There is no crisis' : (c.apl || 0) > W.t ? `They have heard you. Again in ${Math.ceil(c.apl - W.t)} s` : !helpers(W, c).length ? 'Nobody likes you well enough' : null;
-function appeal(W, c) {
+function callAll(W, c) {
   const no = noAppeal(W, c); if (no) fail(no); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.apl = W.t + 120; const X = CRISES[W.cris.i], l = helpers(W, c), kind = X.cure && { school: 'school', temple: 'temple', bloom: 'grove' }[X.cure[0]]; let n = 0;
   for (const d of l) {
     if (X.cure) { const s = W.sys[d.home], i = (d.s.at.get(d.home) || []).find(i => s.tiles[i].o === d.i && !s.tiles[i].j && i !== d.cap && (!s.tiles[i].b || s.tiles[i].b === 'work')); if (i === undefined) continue; if (kind) { s.tiles[i].b = null; s.tiles[i].j = { k: 'b', b: kind, o: d.i, p: 0, d: 20 }; stir(W, d.home); } else s.tiles[i].ly = 1; n++; }
@@ -270,7 +273,7 @@ const FATES = {
   origin(W, c, k) { chooseOrigin(W, c, whole(k, 3)); }, branch(W, c, k) { takeBranch(W, c, whole(k, 3)); }, cross(W, c, k) { if (!c.xr) fail('Too late'); takeCross(W, c, whole(k, 4)); },
   quest(W, c, i, k) { advance(W, c, c.qs.find(q => q.i === i) || fail('That tale is over'), whole(k, 3)); }, abandon(W, c, i) { c.qs = c.qs.filter(q => q.i !== i); },
   cast(W, c, k, p, i) { if (!Object.hasOwn(POWERS, k)) fail('Bad value'); if (POWERS[k].tg) { whole(p, W.sys.length); whole(i, W.sys[p].tiles.length || 1); } const no = canCast(W, c, k, p, i); if (no) fail(no); cast(W, c, k, p, i); },
-  court(W, c, x) { court(W, c, x); }, appeal(W, c) { appeal(W, c); },
+  court(W, c, x) { court(W, c, x); }, appeal(W, c) { callAll(W, c); },
   patron(W, c, g) { whole(g, W.gods.length); if (c.pat === g) fail('Already your patron'); if (c.pat !== null && !pay(c, { inf: ip(c, 50) })) fail('Not enough influence'); if (c.pat !== null) c.fav[c.pat] = Math.max(-100, c.fav[c.pat] - 40); c.pat = g; favour(W, c, g, 10); recalc(W, c); },
   worship(W, c, g) { whole(g, W.gods.length); if ((c.wsh || 0) > W.t) fail('The rites take time'); if (!pay(c, { inf: ip(c, 30) })) fail('Not enough influence'); c.wsh = W.t + 20; favour(W, c, g, 14); },
 };

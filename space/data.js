@@ -34,6 +34,10 @@ const AGES = [
   { n: 'Galactic Age', k: 2.2, yr: 9000, t: 'Type II behind you. A galaxy of suns ahead.' },
 ];
 
+// What each age asks of a ruler, in one line.
+['Who drinks at your well, and who guards it?', 'Your neighbours have seen your smoke. Walls, or friends?', 'The sea is open. Who will own the other shore?', 'There is a crown now. Does it kneel to the altar, or to the purse?', 'Cannon have ended the old walls. Strike first, or be ready to be struck?', 'Everything grows at once. Who is it all for?',
+  'You could end any war in a morning. Will you own the thing that does it?', 'There is land where nobody has ever died. What will you tell the first people to live there?', 'One world was enough to fight over. What is the second one for?', 'Something out there has noticed. Who will stand beside you?', 'Everything can be finished now. Should it be you who finishes it?'].forEach((q, i) => { AGES[i].q = q; });
+
 const TERR = [
   { n: 'Ocean', y: { fo: 1, cr: 1 }, w: 'Fishery' }, { n: 'Plains', y: { fo: 3 }, w: 'Farm' }, { n: 'Mountains', y: { ma: 3 }, w: 'Mine' },
   { n: 'Desert', y: { en: 3, cr: 1 }, w: 'Well' }, { n: 'Crystal fields', y: { ex: 1, cr: 2 }, w: 'Crystal works' }, { n: 'Ancient ruins', y: { sci: 2, inf: .3 }, w: 'Excavation' },
@@ -249,7 +253,7 @@ const MISSIONS = [
 ];
 // What the victor can demand when an enemy capitulates. Occupied land is always kept.
 const TERMS = [
-  { k: 'annex', n: 'Annex everything', c: 105, t: 'Their state ends. Every territory is yours.', x: ['border', 'vassal', 'repar', 'disarm', 'regime'] }, { k: 'border', n: 'Redraw the border', c: 40, t: 'Take every territory that touches yours.' },
+  { k: 'annex', n: 'Annex everything', c: 105, t: 'Their state ends. Every territory is yours.', x: ['border', 'vassal', 'repar', 'disarm', 'regime'] }, { k: 'border', n: 'Redraw the border', c: 40, t: 'Take the land that touches yours, a third of theirs at most.' },
   { k: 'vassal', n: 'Make them a vassal', c: 60, t: 'They pay a fifth of their income and fight beside you.' }, { k: 'repar', n: 'Reparations', c: 25, t: 'Half of everything in their stores.' },
   { k: 'disarm', n: 'Disarmament', c: 25, t: 'Their armies and fleets are broken up.' }, { k: 'regime', n: 'Install a government', c: 15, t: 'They adopt your form of government and warm to you.' }, { k: 'secrets', n: 'Open their archives', c: 25, t: 'Two discoveries you lack.' },
 ];
