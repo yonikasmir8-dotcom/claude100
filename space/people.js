@@ -1,6 +1,14 @@
 // The people and places you see: painted portraits of leaders and commanders, and plates for events. Pictures come from tools/people.py.
 // <art> written by tools/people.py, do not edit between these marks
 const PAINTED = [
+  {"k": "cmdr-e0-01", "e": [0], "x": 0.562, "y": 0.252, "cmd": 1, "sex": "f", "alt": "A short-haired field commander in a dented bronze shoulder guard and rough linen"},
+  {"k": "cmdr-e0-02", "e": [0], "x": 0.598, "y": 0.309, "cmd": 1, "sex": "m", "alt": "A scarred horse-lord in a plumed helm, with furs over laced leather"},
+  {"k": "cmdr-e1-01", "e": [1], "x": 0.545, "y": 0.229, "cmd": 1, "sex": "f", "alt": "A silver-haired veteran in battered steel armour and a red wool scarf"},
+  {"k": "cmdr-e1-02", "e": [1], "x": 0.582, "y": 0.223, "cmd": 1, "sex": "m", "alt": "A young captain with loose dark hair, in a studded coat with a helmet on the shoulder"},
+  {"k": "cmdr-e2-01", "e": [2], "x": 0.557, "y": 0.249, "cmd": 1, "sex": "f", "alt": "A tired, unbending officer with greying hair, in a heavy dark greatcoat"},
+  {"k": "cmdr-e2-02", "e": [2], "x": 0.548, "y": 0.287, "cmd": 1, "sex": "m", "alt": "A broad, weathered officer with a scarred brow, in a cloth cap and field coat"},
+  {"k": "cmdr-e3-01", "e": [3], "x": 0.568, "y": 0.241, "cmd": 1, "sex": "f", "alt": "A shaven-headed commander with a scarred cheek, in scuffed powered armour with amber lights"},
+  {"k": "cmdr-e3-02", "e": [3], "x": 0.578, "y": 0.26, "cmd": 1, "sex": "f", "alt": "A freckled, fair-haired commander in a worn ivory pressure suit"},
   {"k": "early-clan-leader", "e": [0], "x": 0.556, "y": 0.208, "sex": "f", "alt": "A broad-shouldered woman with long dark curls, a woven shawl and a necklace of teeth, before thatched huts at dusk"},
   {"k": "industrial-statesman", "e": [2], "x": 0.557, "y": 0.232, "sex": "m", "alt": "A grey-bearded man in a black frock coat and high collar, before a window on factory chimneys"},
   {"k": "leader-e0-02", "e": [0], "x": 0.571, "y": 0.283, "sex": "m", "alt": "An old king with a grey beard, in a bronze helm with a red crest and a bronze collar"},
@@ -51,6 +59,8 @@ function leaderOf(c) {
 }
 function commanderArt(m, c) {
   const boss = faceOf(c); if (m.lead) return [boss, 0];
+  // Officers are dealt faces in turn by the number they were commissioned under (m.no), so rivals differ and each keeps one face through an era, whoever they serve.
+  if (m.tr) { const near = g => PAINTED.filter(p => p.p === undefined && Math.min(...p.e.map(k => Math.abs(k - eraOf(c)))) <= g).sort((a, b) => !!b.cmd - !!a.cmd), s = m.no ?? seed_(m.n + m.id), l = [near(0), near(1)].map(l => l.filter(p => suits(m.n, p.sex))).find(l => l.some(p => p !== boss)) || near(0); let p = l[s % l.length]; if (p === boss) p = l[(s + 1) % l.length]; if (p) return [p, seed_(m.n + m.id) >>> 9 & 1]; }
   // Heads of state are left out while there are faces enough; then the nearest eras lend theirs, so that a staff is not one man many times.
   const s = seed_(m.n + m.id), e = eraOf(c), busy = new Set([...faces.values()].map(x => x.p)), all = PAINTED.filter(p => p !== boss && p.p === undefined), by = g => all.filter(p => Math.min(...p.e.map(k => Math.abs(k - e))) <= g), free = by(1).filter(p => !busy.has(p)), l = free.length > 3 ? free : by(0).length > 5 ? by(0) : by(1).length > 3 ? by(1) : all, fit = l.filter(p => suits(m.n, p.sex)), n = fit.length ? fit : l;
   return [n[s % n.length] || boss, s >>> 9 & 1];
@@ -83,5 +93,6 @@ if (typeof require !== 'undefined' && require.main === module) { // node people.
   const ok = require('assert'), fs = require('fs'), civs = Array.from({ length: 16 }, (_, i) => ({ i, f: i, n: `<b>${i}`, c: '#aa3322', age: 9 })), l = pool(3, p => !p.cmd); globalThis.W = { civs, sys: [{ n: 'Test' }] };
   const faces = civs.map(c => faceOf(c).k); ok(new Set(faces).size >= Math.min(16, l.filter(p => p.p === undefined || p.p < 16).length)); civs[3].age = 1; ok.deepEqual(faces.filter((_, i) => i !== 3), civs.filter(c => c.i !== 3).map(c => faceOf(c).k));
   for (const p of PAINTED) ok(fs.existsSync(`${__dirname}/art/people/${p.k}.webp`) && fs.existsSync(`${__dirname}/art/people/${p.k}-s.webp`)); for (const k in PLATES) ok(fs.existsSync(`${__dirname}/${scene(k)}`) && fs.existsSync(`${__dirname}/${scene(k, 1)}`));
+  { const c = { ...civs[5], age: 0 }, art = no => commanderArt({ id: 7, n: 'Bram Hale', tr: [], no }, c)[0], l = [1, 2, 3].map(art); ok(l.every(p => p.e.includes(0) && p !== faceOf(c)) && new Set(l).size > 1 && l.some(p => p.cmd)); civs[9].age = 5; faceOf(civs[9]); ok.equal(art(1), l[0]); }
   ok(!/<b>\d|"[^"]*<script/.test(portrait({ id: 1, n: '"><script>', sc: [0, 7, 99] }, civs[0]) + leaderArt(civs[0]))); console.log('people.js: all good');
 }

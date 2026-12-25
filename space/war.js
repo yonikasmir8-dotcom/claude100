@@ -425,7 +425,7 @@ const WARS = {
 // Fields that worlds saved before this file existed do not have.
 function enlistWorld(W) {
   W.diff = level(W.diff); W.tr ||= []; W.grave ||= []; W.wint ||= 0; W.lg ??= null;
-  for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; c.wq ||= []; c.ox ||= 0; c.rd ??= null; for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
+  for (const c of W.civs) { c.gr ||= [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; c.cell ||= []; c.bad ||= 0; c.nu ||= [0, 0, 0, 0]; c.atom ||= 0; c.nb ??= null; c.cp ??= 3; c.wq ||= []; c.ox ||= 0; c.rd ??= null; for (const m of c.cm) m.no ??= c.i + (c.nc = (c.nc || 0) + 1); for (const d of c.tp) d.u = force(...d.u); for (const l of c.q) if (l.u) l.u = force(...l.u); }
   for (const a of W.armies) a.u = force(...a.u); for (const f of W.fleets) f.c = force(...f.c); return W;
 }
 if (typeof module !== 'undefined') module.exports = { pitched, settleField, settleBattle, GEAR, ARMS_N, kinds, share, geared, champ, noUnit, mostOf, ROLES, shape, answerTo, TACTICS, cannot, tactics, outwit, HONOURS, honour, rankOf, enlist, won, ORDERS, noOrder, named, hates, clash, ransom, TREATY, treaty, mayPass, legal, worth, verdict, barred, strike_, bargain, refuse, yieldTo, snub, consequences, because, infamy, BOMBS, ATOM, bombCost, FLIGHT, noLaunch, blast, tides, campaign, quarters, quartermaster, letters, WARS, enlistWorld, BRIDGES, CHAMP, CHAMP0, DIGGERS, enemiesAt };

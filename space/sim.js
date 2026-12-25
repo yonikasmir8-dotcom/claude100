@@ -798,7 +798,7 @@ function society(W, c) {
     if (l.length) { const [p, i] = l.sort((a, b) => b[2] - a[2])[0], t = W.sys[p].tiles[i]; rise_ = [i, ...sphere(W.sys[p].f).nb[i].filter(j => { const u = W.sys[p].tiles[j]; return u.o === c.i && (u.rs || 0) > .35 && !(p === c.home && j === c.cap) && !W.armies.some(a => a.p === p && a.at === j); })]; for (const j of rise_) { const u = W.sys[p].tiles[j]; u.g = garrison(W, u) * 1.1; Object.assign(u, { o: NATIVE, j: null, cp: 0, rs: 0 }); } msg(W, c, `Revolt. ${rise_.length > 1 ? rise_.length + ' territories' : 'A territory'} on ${W.sys[p].n} ${rise_.length > 1 ? 'throw' : 'throws'} out your officials.`, 'bad', { p, i }); boom(W, 'dead', { p, i, o: c.i }); }
   }
 }
-function commander(W, c) { const m = { id: W.id++, n: pick(CAPTAINS[0]) + ' ' + pick(CAPTAINS[1]), tr: [rnd(TRAITS.length)], lv: 1, xp: 0, at: null, pick: null }; c.cm.push(m); if (!c.cm.some(x => x.at && x.at[0] === 'p' && x.at[1] === c.home)) m.at = ['p', c.home]; }
+function commander(W, c) { const m = { id: W.id++, n: pick(CAPTAINS[0]) + ' ' + pick(CAPTAINS[1]), tr: [rnd(TRAITS.length)], lv: 1, xp: 0, at: null, pick: null, no: c.i + (c.nc = (c.nc || 0) + 1) }; c.cm.push(m); if (!c.cm.some(x => x.at && x.at[0] === 'p' && x.at[1] === c.home)) m.at = ['p', c.home]; }
 function drillUp(W, c, m, n) {
   m.xp += n * (1 + mod(c, 'xp')); if (m.xp < 1 + m.lv || m.lv >= 6) return;
   m.xp = 0; m.lv++; const l = shuffle(TRAITS.map((_, i) => i).filter(i => !m.tr.includes(i))); m.pick = [l[0], l[1]]; if (c.ai || c.del.war) CMDS.learn(W, c, m.id, 0); else msg(W, c, `${m.n} has grown into a better commander. Choose what they learned.`, 'good');
