@@ -194,3 +194,14 @@
 .scr .mlist{display:none;gap:6px;min-width:0}.scr .mrow{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;text-align:left}.scr .mrow>span{flex:1;min-width:0}.scr .mrow small{display:block}
 @container(max-width:620px){.scr .meet .matrix{display:none}.scr .meet .mlist{display:grid}.scr .meet .mside{order:-1}}
 .scr .curve.low .c-at{right:auto;left:6px}
+
+/* Phones: what helps a decision stays, what explains it waits behind a long press. */
+@media(max-width:899px),(max-height:519px){.scr{gap:9px}.scr>.lead,.scr>.note,.scr-research .lead,.scr .block>.note:first-child{display:none}.scr .hd{margin-top:4px}.scr h2{font-size:21px}
+.scr-tile .insp{grid-template-columns:92px 1fr;gap:12px}.scr-tile .insp .vista{min-height:74px;height:74px}.scr-tile .insp .vista .chip-s{display:none}.scr-tile .insp-t small{margin:0}.scr-tile .stats>:nth-child(n+3){display:none}
+.scr .rslot{flex-wrap:nowrap;gap:12px}.scr .rslot .orb{width:44px;height:44px;flex:none}.scr .rslot .orb .ico{--z:28px}.scr .rslot .rrate{text-align:right;flex:none}.scr .rslot .rrate b{font-size:19px}.scr .rslot .deed,.scr .rslot .grow>small:first-child{display:none}
+.scr .hand{display:grid;grid-template-columns:minmax(0,1fr)}.scr .hand+.sm_,.scr .sm_{order:9;display:block}.scr .rcard .whyc small,.scr .rcard .whyc>span{display:none}.scr .rcard .whyc:not(:has(b)){display:none}
+.scr .hero-a{height:200px}.scr .hero{gap:12px}.scr .hero-h h2{font-size:25px}
+}
+.scr .sm_{display:none}@media(max-width:899px),(max-height:519px){.scr .sm_{display:block}}
+/* Focus on a phone: the tree gets the room. What is under way already stands above it, so its details stay away until another focus is picked. */
+@media(max-width:899px),(max-height:519px){.scr-focus :is(.find,.fside.now_){display:none}.scr-focus .ftree{height:calc(100dvh - 205px)}.scr-focus .fside{max-height:38dvh;overflow:auto;bottom:-28px}.scr-focus .fnow .em,.scr-focus .fnow>.ico{display:none}}

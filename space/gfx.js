@@ -7,7 +7,7 @@ const GFX = (() => {
   // Quality steps. The automatic setting walks along them: effects go before sharpness does. Pixels are a budget, whatever the screen's density.
   // name, megapixels on a desk, on touch, samples, shadow map, contact shadows, bloom, triangles for full models, for simple ones
   const STEPS = [['low', .95, .5, 2, 0, 0, 0, 0, 9e4], ['', 1.1, .65, 2, 1024, 0, 1, 5e4, 1e5], ['medium', 1.4, .8, 2, 1024, 0, 1, 1e5, 12e4], ['', 1.8, .9, 4, 1024, 0, 1, 15e4, 14e4], ['high', 2.2, 1.05, 4, 2048, 1, 1, 17e4, 125e3], ['ultra', 4, 1.7, 4, 2048, 1, 1, 5e5, 35e4]].map(([n, desk, hand, ms, sh, ao, bl, full, plain]) => ({ n, px: (touch ? hand : desk) * 1e6, ms, sh, ao, bl, full: touch ? full / 2 : full, plain }));
-  let QL = STEPS[touch ? 2 : 4], auto = true, cap = 0;
+  let QL = STEPS[touch ? 1 : 4], auto = true, cap = 0;
   const col = h => new T.Color(h), seeded = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, (s ^ s >>> 14) >>> 0) / 4294967296;
   // Nations on the map wear a quieter dye of their colour.
   const dyes = {}, muted = c => dyes[c] ??= (() => { const h = {}; col(c).convertLinearToSRGB().getHSL(h); return '#' + new T.Color().setHSL(h.h, h.s * .74, Math.min(.6, Math.max(.4, h.l * .9))).convertSRGBToLinear().getHexString(); })();
@@ -1172,10 +1172,12 @@ normal=normalize(normal-mat3(viewMatrix)*rough*.3);roughnessFactor=mix(.3,.85,ma
   }
   function lens() { cam.aspect = W2 / H2; cam.setViewOffset(W2, H2, (inset.x ?? inset.r) / 2, (inset.b - inset.t) / 2, W2, H2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
   const was = new T.Matrix4(); let wrote = 0;
-  let idle = false, due = 0;
+  let idle = false, due = 0, poke = 0;
   function frame(now) {
-    requestAnimationFrame(frame); if (cap && now - last < 1000 / cap - 3) return; const raw = (now - last) / 1000; last = now; lag = raw; if (document.hidden) return; const dt = Math.min(.06, raw);
-    on.frame?.(Math.min(.25, raw)); if (!mode || !world) { PL.prepare(); return; } if (trip && time - trip.t > 1.1) trip.arrive(); if (mode === PL && !PL.ready && !PL.prepare()) return; time += dt; uni.uT.value = time; if (!cap) adapt(raw * 1000);
+    requestAnimationFrame(frame); if (cap && now - last < 1000 / cap - 3) return;
+    // A phone in the hand: never more than 60 a second, and half of that while nobody touches the map, which keeps it cool.
+    if (ptr.size || trip || mode?.view?.dTo) poke = now; const calm_ = touch && !cap && now - poke > 1500 && (mode === PL || mode === GX); if (touch && !cap && now - last < (calm_ ? 30 : 13)) return; const raw = (now - last) / 1000; last = now; lag = raw; if (document.hidden) return; const dt = Math.min(.06, raw);
+    on.frame?.(Math.min(.25, raw)); if (!mode || !world) { PL.prepare(); return; } if (trip && time - trip.t > 1.1) trip.arrive(); if (mode === PL && !PL.ready && !PL.prepare()) return; time += dt; uni.uT.value = time; if (!cap && !calm_) adapt(raw * 1000);
     if (idle && due-- <= 0) return; // a full screen covers the world: keep the last picture
     const k = 9 * dt * 60; if (keys.has('arrowleft') || keys.has('a')) mode.drag(k, 0); if (keys.has('arrowright') || keys.has('d')) mode.drag(-k, 0); if (keys.has('arrowup') || keys.has('w')) mode.drag(0, k); if (keys.has('arrowdown') || keys.has('s')) mode.drag(0, -k); if (keys.has('q')) mode.twist(-dt); if (keys.has('e')) mode.twist(dt);
     starScale.value = H2 * dpr * ratio; mode.tick(dt); shake *= .02 ** dt; if (shake > .01 && !calm) cam.position.add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(shake * (mode === PL ? .12 : 1.6)));
