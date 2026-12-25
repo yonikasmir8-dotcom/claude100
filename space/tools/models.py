@@ -1,7 +1,7 @@
 # Builds every model in the game with Blender's Python module and packs them into models.js.
 #   pip install bpy     (Python 3.13)     then     python tools/models.py
 # Game axes: y up, one unit is about a street block. Ships fly towards -z; troops, boats and aircraft face +z.
-import bpy, bmesh, math, random, json, sys, os, base64, struct
+import bpy, bmesh, math, random, json, sys, os, base64, struct, zlib
 from mathutils import Vector as V, Matrix, Euler, noise
 from mathutils.bvhtree import BVHTree
 from multiprocessing import Pool
@@ -843,10 +843,55 @@ def pack(m, few=False, rays=40): # few: cottage windows, not office blocks
 FEW = {'h00', 'h01', 'h02', 'h03', 'h10', 'h11', 'h12', 'h13', 'shop0', 'shop1', 'fort0', 'fort1', 'fort2', 'temple2', 'field0', 'pier0', 'rig0', 'w3', 'w4', 'barracks0', 'dock0', 'crypt0', 'b1'}
 GROUPS = {'ships': ships, 'houses': houses, 'trees': trees, 'works': works, 'halls2': halls2, 'people': people, 'props': props, 'marvels': marvels, 'cities': cities}
 def make(group): return {k: pack(m, k in FEW) for k, m in GROUPS[group]().items()}
+
+# ---------------- squeezing ----------------
+# All models share one deflated block, one stream per kind of number (like sits with like), each written as the step from the vertex before. Three triangle corners
+# are kept as the distance from the newest vertex, 0 for a new one. Positions keep 1/500 of the model's size, normals fold into two numbers, colours keep 32 levels.
+def zig(v): return v * 2 if v >= 0 else -v * 2 - 1
+def zag(v): return v >> 1 if not v & 1 else -(v + 1 >> 1)
+def oct_(n): t = sum(map(abs, n)) or 1; x, y = n[0] / t, n[1] / t; x, y = (x, y) if n[2] >= 0 else ((1 - abs(y)) * (1 if x >= 0 else -1), (1 - abs(x)) * (1 if y >= 0 else -1)); return round((x + 1) * 31.5), round((y + 1) * 31.5)
+def squeeze(R):
+    out = [bytearray() for _ in range(9)]; head = [] # x y z low and high bytes, normal, colour, mark, corner low and high
+    for k, raw in sorted(R.items()):
+        n, m, scale = struct.unpack_from('<IIf', raw); p = struct.unpack_from(f'<{n * 3}h', raw, 12); q = struct.unpack_from(f'<{n * 3}b', raw, 12 + n * 6); c = raw[12 + n * 9:12 + n * 13]; at = 12 + n * 13; ix = struct.unpack_from(f'<{m}H', raw, at + at % 2)
+        seen = {}; V_ = []; codes = []
+        for t in range(0, m, 3):
+            tri = [(*(round(x / 64) for x in p[i * 3:i * 3 + 3]), *oct_(q[i * 3:i * 3 + 3]), *(x >> 3 for x in c[i * 4:i * 4 + 3]), c[i * 4 + 3]) for i in ix[t:t + 3]]
+            if len({v[:3] for v in tri}) < 3: continue
+            for v in tri:
+                if v not in seen: seen[v] = len(V_); V_.append(v); codes.append(0)
+                else: codes.append(len(V_) - seen[v])
+        last = [0] * 9
+        for v in V_:
+            for d in range(9):
+                z = zig(v[d] - last[d]) if d < 8 else v[8]; last[d] = v[d]
+                if d < 3: out[0].append(z & 255); out[1].append(z >> 8)
+                elif d < 5: out[2].append(z)
+                elif d < 8: out[3].append(z)
+                else: out[4].append(z)
+        for z in codes: out[5].append(z & 255); out[6].append(z >> 8)
+        head.append([k, len(V_), len(codes), float(f'{scale * 64:.6g}')])
+    z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); body = z.compress(b''.join(out)) + z.flush(); return head, body
+def unsqueeze(text):
+    head, body = json.loads(text.split('{k: ', 1)[1].split(', d: ', 1)[0]), base64.b64decode(text.split("d: '", 1)[1].split("'", 1)[0]); d = zlib.decompress(body, -15); N = sum(h[1] for h in head); M_ = sum(h[2] for h in head); R = {}; a = b = 0
+    at = [0, N * 3, N * 6, N * 8, N * 11, N * 12, N * 12 + M_]
+    for k, n, m, scale in head:
+        L = [0] * 9; P, Q, C, I = [], [], [], []
+        for i in range(a, a + n):
+            for j in range(3): L[j] += zag(d[at[0] + i * 3 + j] | d[at[1] + i * 3 + j] << 8)
+            for j in range(2): L[3 + j] += zag(d[at[2] + i * 2 + j])
+            for j in range(3): L[5 + j] += zag(d[at[3] + i * 3 + j])
+            x, y = L[3] / 31.5 - 1, L[4] / 31.5 - 1; z = 1 - abs(x) - abs(y); x, y = (x, y) if z >= 0 else ((1 - abs(y)) * (1 if x >= 0 else -1), (1 - abs(x)) * (1 if y >= 0 else -1)); l = math.sqrt(x * x + y * y + z * z) or 1
+            P += [v * 64 for v in L[:3]]; Q += [round(v / l * 127) for v in (x, y, z)]; C += [v * 8 + 4 for v in L[5:8]] + [d[at[4] + i]]
+        top = 0
+        for i in range(b, b + m): z = d[at[5] + i] | d[at[6] + i] << 8; I.append(top - z if z else top); top += not z
+        raw = struct.pack('<IIf', n, m, scale / 64) + struct.pack(f'<{n * 3}h', *P) + struct.pack(f'<{n * 3}b', *Q) + bytes(C); R[k] = (raw + bytes(-len(raw) % 2) + struct.pack(f'<{m}H', *I), 0); a += n; b += m
+    return R
+
 if __name__ == '__main__':
     R = {}; only = sys.argv[1:] # names of groups to remake; the rest is kept from the last run
-    if only: R = {k: (base64.b64decode(v), 0) for k, v in __import__('re').findall(r'^"(\w+)": \'([^\']+)\'', open(HERE + '/../models.js').read(), 8)}
+    if only: R = unsqueeze(open(HERE + '/../models.js').read())
     with Pool(2 if only else 4) as p:
         for r in p.imap_unordered(make, only or GROUPS): R.update(r); print({k: v[1] for k, v in r.items()} if only else '')
-    print(len(R), 'models', sum(len(v[0]) for v in R.values()) // 1024, 'KB')
-    with open(HERE + '/../models.js', 'w') as f: f.write('// Made by tools/models.py with Blender. Do not edit by hand.\nconst MODELS = {\n' + ''.join(f"{json.dumps(k)}: '{base64.b64encode(v[0]).decode()}',\n" for k, v in sorted(R.items())) + '};\nif (typeof module !== \'undefined\') module.exports = MODELS;\n')
+    head, body = squeeze({k: v[0] for k, v in R.items()}); print(len(R), 'models', sum(h[2] for h in head) // 3, 'triangles', len(body) // 1024, 'KB')
+    with open(HERE + '/../models.js', 'w') as f: f.write("// Made by tools/models.py with Blender. Do not edit by hand. k: name, vertices, corners, scale. d: the deflated block (see squeeze there).\nconst MODELS = {k: " + json.dumps(head, separators=(',', ':')) + ", d: '" + base64.b64encode(body).decode() + "'};\n")
