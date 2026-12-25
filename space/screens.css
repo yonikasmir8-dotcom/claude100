@@ -189,3 +189,7 @@
 @container(max-width:619px){.scr .flip>section:last-child{order:-1}}
 .scr .deeds>.cause{border:0;padding:4px 0}
 .scr .crew small.soft{white-space:normal}
+
+/* The grid of meetings is too fine for a thumb: on narrow screens one path at a time, as a list. */
+.scr .mlist{display:none;gap:6px;min-width:0}.scr .mrow{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;text-align:left}.scr .mrow>span{flex:1;min-width:0}.scr .mrow small{display:block}
+@container(max-width:620px){.scr .meet .matrix{display:none}.scr .meet .mlist{display:grid}.scr .meet .mside{order:-1}}
