@@ -288,7 +288,7 @@ function open(save, { onChange = () => {}, type = 'drone' } = {}) {
 }
 function close() {
   if (!ui) return; const u = ui; ui = null; api.active = false; cancelAnimationFrame(u.raf); u.ro.disconnect(); removeEventListener('keydown', u.onKey, true); clearInterval(u.tick);
-  u.scene?.environment?.dispose(); u.gl?.dispose(); u.gl?.forceContextLoss(); u.el.remove(); u.back?.focus?.(); u.onChange(u.save);
+  u.scene?.environment?.dispose(); u.el.remove(); dispatchEvent(new Event('resize')); u.back?.focus?.(); u.onChange(u.save);
 }
 const rigNow = () => ui.save.rigs[ui.type];
 // Runs an edit with undo. The edit returns '' when done or the reason it was refused.
@@ -456,13 +456,14 @@ function draw() {
 // ---------- 3D view ----------
 const SPOT = { pack: [0, .15, -1], motor: [1.05, .2, .8], arm: [0, -.85, .6], laser: [-.6, -.15, 1.05], weapon: [-1.05, .35, .1], tool: [.75, -.55, .2], cargo: [-.3, -.95, -.5], armour: [0, 1, .15], life: [.45, .65, -1] };
 function start3d() {
-  const view = ui.$('view'), size = () => { if (!ui) return; const w = view.clientWidth, h = view.clientHeight; if (w && h && ui.gl) { ui.gl.setSize(w, h, false); ui.cam.aspect = w / h; ui.cam.updateProjectionMatrix(); } if (ui.$('pcb').clientWidth && rigNow() && ui.watch) drawBoard(ui.watch); };
-  ui.ro = new ResizeObserver(size); ui.ro.observe(view); ui.ro.observe(ui.$('pcb')); if (typeof THREE === 'undefined') return;
-  const H = THREE, gl = ui.gl = new H.WebGLRenderer({ antialias: true, alpha: true }), sc = ui.scene = new H.Scene(), cam = ui.cam = new H.PerspectiveCamera(36, 1, .1, 50);
-  gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.toneMapping = H.ACESFilmicToneMapping; view.append(gl.domElement);
+  const view = ui.$('view'), size = () => { if (!ui) return; const w = view.clientWidth, h = view.clientHeight; if (w && h && ui.gl) { const r = Math.min(devicePixelRatio, 2); ui.gl.setPixelRatio(1); ui.gl.setSize(w * r, h * r, false); ui.cv.width = w * r; ui.cv.height = h * r; ui.cv.style.cssText = `width:${w}px;height:${h}px;display:block;touch-action:none`; ui.cam.aspect = w / h; ui.cam.updateProjectionMatrix(); } if (ui.$('pcb').clientWidth && rigNow() && ui.watch) drawBoard(ui.watch); };
+  ui.ro = new ResizeObserver(size); ui.ro.observe(view); ui.ro.observe(ui.$('pcb')); if (typeof THREE === 'undefined' || typeof RENDER === 'undefined') return;
+  // borrows the game's renderer and copies each frame into the bench; game.js sizes it back on the resize event fired by close()
+  const H = THREE, gl = ui.gl = RENDER, cv = ui.cv = document.createElement('canvas'), pen = cv.getContext('2d'), sc = ui.scene = new H.Scene(), cam = ui.cam = new H.PerspectiveCamera(36, 1, .1, 50);
+  sc.background = new H.Color('#0a2028'); view.append(cv);
   if (H.RoomEnvironment) { const pm = new H.PMREMGenerator(gl); sc.environment = pm.fromScene(new H.RoomEnvironment(), .04).texture; pm.dispose(); }
   const key = new H.DirectionalLight('#ffe6c4', 2.4), grid = new H.GridHelper(8, 32, '#3f7a6c', '#1f3f38'); key.position.set(3, 5, 4); grid.position.y = -1.9; sc.add(key, new H.HemisphereLight('#bfe8dd', '#2a2018', 1), grid);
-  ui.tags = document.createElement('div'); view.append(ui.tags); ui.yaw = .6; ui.ex = 0; let d = null; const cv = gl.domElement;
+  ui.tags = document.createElement('div'); view.append(ui.tags); ui.yaw = .6; ui.ex = 0; let d = null;
   cv.onpointerdown = e => { d = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (d !== null) { ui.yaw -= (e.clientX - d) * .01; d = e.clientX; } }; cv.onpointerup = cv.onpointercancel = () => { d = null; };
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, v = new H.Vector3();
   const loop = () => {
@@ -471,7 +472,7 @@ function start3d() {
     cam.position.set(Math.sin(ui.yaw) * r, r * .38, Math.cos(ui.yaw) * r); cam.lookAt(0, -.1, 0);
     for (const m of ui.mods) { m.g.position.copy(m.at).multiplyScalar(k); m.line.scale.setScalar(k); m.line.visible = ui.ex > .1; }
     if (ui.test && ui.stats?.ok && !still) ui.rig3d.traverse(m => { if (m.userData.spin) m.rotation.y += .6; });
-    gl.render(sc, cam);
+    gl.render(sc, cam); if (cv.width) pen.drawImage(gl.domElement, 0, 0, cv.width, cv.height);
     for (const t of ui.tags.children) { const s = ui.mods.find(m => m.slot === t.dataset.slot); if (s) { v.copy(s.at).multiplyScalar(k * 1.18).project(cam); t.style.left = Math.max(17, Math.min(83, (v.x + 1) * 50)) + '%'; t.style.top = Math.max(6, Math.min(94, (1 - v.y) * 50)) + '%'; } }
   }; ui.mods = []; ui.raf = requestAnimationFrame(loop);
 }

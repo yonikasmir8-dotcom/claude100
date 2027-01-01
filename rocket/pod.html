@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Savior: the pod</title>
+<meta name="claude:search" content="The opening of a first-person 3D survival game. You wake trapped in a cramped sleep pod with failing power, and repair its wiring by hand, guided by a broken AI, until the hatch opens onto a glowing biodome. Dark, close, realistic science fiction. An escape-room style wiring puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{--ink:#071c24e0;--ink2:#123440;--fg:#e8fbff;--dim:#a3c4cc;--hot:#ff7a35;--cool:#8ff0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color-scheme:dark;background:#120f0d;color:var(--fg);font:16px/1.35 Barlow,system-ui,sans-serif}
+#view{position:fixed;inset:0;touch-action:none}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+button{font:600 16px/1.15 Barlow,sans-serif;color:var(--fg);cursor:pointer;min-height:44px;border:0;border-radius:6px;background:var(--ink2);padding:6px 12px}
+button:hover:not(:disabled){background:#1c4c5b}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid var(--cool);outline-offset:2px}
+.go{background:var(--hot);color:#1b0d05;font:700 24px/1 "Barlow Condensed",sans-serif;min-height:54px}
+.go:hover:not(:disabled){background:#ff8551}
+small{font-size:13px;display:block;color:var(--dim)}
+.panel,.box,#talk,#bar{backdrop-filter:blur(14px)}
+.panel{position:fixed;top:104px;bottom:14px;background:var(--ink);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#tray{left:14px;width:310px}#plan{right:14px;width:290px}
+#bar{position:fixed;top:0;left:0;right:0;min-height:48px;background:var(--ink);display:flex;align-items:center;gap:6px 22px;padding:2px 14px;flex-wrap:wrap}
+#bar h1{font-size:30px;color:var(--hot)}
+#bar span{white-space:nowrap}#bar b{font-size:18px}
+#bar .r{margin-left:auto;display:flex;gap:6px}
+#bar button{padding:4px 10px}
+#goals{position:fixed;top:56px;left:14px;right:14px;display:flex;gap:10px;pointer-events:none}
+#goals button{pointer-events:auto;background:#071c24d9;min-height:0;padding:7px 12px;text-align:left}#goals p{background:#071c24d9;border-radius:6px;padding:7px 12px;font-weight:600}
+#threat{background:var(--hot)!important;color:#1b0d05}
+#acts{position:fixed;left:338px;right:318px;bottom:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#acts button:not(.go){background:#071c24d9}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#tabs button{padding:4px;font-size:14px}
+[aria-pressed=true]{background:var(--cool)!important;color:#0b1a16!important}[aria-pressed=true] small{color:#17352d}
+.list{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:5px;margin:0;padding:3px;list-style:none}
+.part{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;text-align:left;padding:6px 8px 6px 6px;flex:none}
+.part img,.won img{width:58px;height:58px;object-fit:contain;background:#123440;border-radius:5px}
+.part i{font-style:normal;color:var(--cool)}
+.row button{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stage{padding:6px 4px 0;margin-top:4px;border-top:1px solid #2a5866}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.tools button{padding:0;font-size:14px}
+#why{color:#ffb08c;font-weight:600}
+label{display:flex;align-items:center;gap:8px;min-height:36px}input{width:20px;height:20px;accent-color:var(--hot)}
+#launch{width:100%}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000b}
+#read{position:absolute;top:14px;left:18px;width:250px}
+#alt{font-size:clamp(36px,6vw,62px)}
+.m{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font-size:14px;margin-top:5px}
+.m div{height:9px;border-radius:5px;background:#000a;overflow:hidden}.m i{display:block;height:100%;width:0;background:var(--cool)}
+#goal{position:absolute;top:14px;right:18px;text-align:right;max-width:46vw;white-space:pre-line}
+#dial{width:74px;height:74px;border-radius:50%;background:#071c24c0;margin:8px 0 0 auto;position:relative}
+#dial i{position:absolute;left:34px;top:9px;width:6px;height:56px;border-radius:3px;background:linear-gradient(var(--hot) 45%,var(--dim) 45%)}
+#toast{position:absolute;top:22%;left:12px;right:12px;text-align:center;font-size:clamp(26px,4vw,42px);opacity:0;transition:opacity .35s}#toast.on{opacity:1}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:150px}
+#pads{position:absolute;bottom:14px;left:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:7px;pointer-events:auto;text-shadow:none;user-select:none;-webkit-user-select:none}
+#pads button{min-height:54px;min-width:92px;background:#071c24d9;touch-action:none}#pads small{color:inherit;opacity:.75}
+#pads .hot{background:var(--hot);color:#1b0d05}
+.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--ink);border-radius:12px;padding:20px;display:grid;gap:12px;box-shadow:0 20px 80px #000a}
+.box h2{font-size:clamp(32px,6vw,50px)}
+.box h3{font-size:22px}
+.box table{width:100%;border-collapse:collapse}.box td{padding:4px 0;border-bottom:1px solid #1c4350}.box td:last-child{text-align:right;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.won{background:var(--ink2);border-radius:8px;padding:10px;text-align:center;display:grid;justify-items:center;align-content:start;gap:3px}
+.pick{text-align:left;width:100%}
+#talk{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(760px,calc(100vw - 20px));background:var(--ink);border-radius:12px;padding:14px;display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;box-shadow:0 20px 80px #000c}
+#face svg{display:block;width:100%;height:auto;border-radius:8px}
+#said{font-size:20px;min-height:82px}#talk .b{display:flex;gap:8px;justify-content:flex-end}
+#boot{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:8px;background:#120f0d}
+#boot h1{font-size:80px;color:var(--hot)}
+@media(max-width:900px){
+#bar{gap:2px 12px;padding:4px 10px}#bar h1{font-size:24px}#bar b{font-size:16px}#bar .r{gap:4px}#bar button{min-height:40px;padding:2px 8px;font-size:14px}
+#goals{top:100px;left:8px;right:8px;flex-direction:column;gap:4px;align-items:flex-start}#goals p,#goals button{font-size:14px;padding:5px 9px}
+.panel{top:54%;bottom:0;border-radius:0;padding:8px}#tray{left:0;width:52%}#plan{right:0;width:48%;border-left:1px solid #2a5866}.panel h2{display:none}
+#acts{left:8px;right:8px;bottom:calc(46% + 6px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto}#acts button{flex:none;font-size:14px}
+.tools{grid-template-columns:1fr 1fr}.tools button:disabled{display:none}.part{grid-template-columns:42px 1fr;gap:6px}.part img{width:42px;height:42px}.part .note{display:none}
+#pads button{min-width:0;flex:1 1 22%;min-height:50px;padding:4px;font-size:14px}#pads small{display:none}
+#read{width:180px;left:12px}#talk{grid-template-columns:88px 1fr;gap:10px;padding:10px}#said{font-size:17px}#dial{transform:scale(.8);transform-origin:top right}
+}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="boot"><h1>Savior</h1><p id="bootmsg">Waking the systems</p></div>
+<section id="end" class="box" role="dialog" hidden><h2>You are out</h2><p>This is as far as the pod chapter goes for now.</p><button class="go" id="again">Wake up again</button></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.min.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+const msg = document.getElementById('bootmsg'), fx = n => import(`three/addons/tsl/display/${n}.js`);
+try {
+  const [W, S, G, E, ...F] = await Promise.all([import('three/webgpu'), import('three/tsl'), import('three/addons/utils/BufferGeometryUtils.js'), import('three/addons/environments/RoomEnvironment.js'), ...['GTAONode', 'DenoiseNode', 'GodraysNode', 'BilateralBlurNode', 'TRAANode', 'BloomNode'].map(fx)]);
+  window.THREE = { ...W, ...E, mergeGeometries: G.mergeGeometries, mergeVertices: G.mergeVertices }; window.TSL = S; window.TSLFX = Object.assign({}, ...F);
+  const files = ['sim', 'sound', 'story', 'look', 'dome', 'pod'];
+  for (const [i, src] of files.entries()) {
+    msg.textContent = `Waking the systems, ${i + 1} of ${files.length}`;
+    if (src === 'pod') window.RENDER = await Look.init(document.getElementById('view'), window.FORCE_GL ? { forceWebGL: true } : {});
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '.js'; s.onload = ok; s.onerror = () => no(Error(src + '.js did not load')); document.body.append(s); });
+  }
+  document.getElementById('boot').remove();
+} catch (err) { console.error(err); msg.textContent = 'The game could not start. Check your internet connection and reload the page. ' + err.message; }
+</script>
+</body>
+</html>
