@@ -1,0 +1,1 @@
+Look.init(document.getElementById("view"),{forceWebGL:!0}).then(async o=>{window.RENDER=o;for(const n of["dome","main"])await new Promise((t,c)=>{const e=document.createElement("script");e.src=n+".js",e.onload=t,e.onerror=c,document.body.append(e)})});

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Savior: Pod Escape</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#000;color:#dff8fb;font:16px/1.35 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#view{position:fixed;inset:0;display:block;touch-action:none}
+#end{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;background:#071c24e8;border-radius:14px;padding:22px;text-align:center;width:min(300px,85vw)}
+#end[hidden]{display:none}
+#end button{min-height:48px;padding:0 22px;border:0;border-radius:8px;background:#ff7a35;color:#1b0d05;font:700 18px system-ui,sans-serif}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="end" hidden><p id="result"></p><button id="again">Play again</button></div>
+<script src="vendor.js"></script>
+<script src="sim.js"></script>
+<script src="sound.js"></script>
+<script src="story.js"></script>
+<script src="look.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

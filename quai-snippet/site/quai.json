@@ -1,0 +1,11 @@
+{
+  "title": "Savior: Pod Escape",
+  "how": "Drag each wire to its colour",
+  "seconds": 75,
+  "screen": "portrait",
+  "age": 9,
+  "madeWith": "three.js",
+  "rebuilt": false,
+  "rights": true,
+  "links": {}
+}
