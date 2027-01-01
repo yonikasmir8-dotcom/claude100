@@ -1,0 +1,45 @@
+// Plays every chapter in order. Each M() fails if the blueprint is locked or the money is not there.
+const assert = require('assert'), { S, M, save } = require('./sim.test.js');
+const go = (s, o, crew) => M(s.split(' '), o, crew);
+const until = (n, s, o, crew, max = 6) => { let k = 0; while (save.ch < n) { assert(k++ < max, `chapter ${n} not finished by ${s}`); go(s, o, crew); } };
+const report = (kind, res) => { const r = S.settleTrip(save, kind, res, () => .5); S.advance(save, r); assert(!S.threats(save, r).lost, 'threat missed'); };
+const drone = (cash, parts = [], more = {}) => report('drone', { items: [{ t: 'cash', v: cash }, { t: 'days', v: 2 }, ...parts.map(id => ({ t: 'part', id }))], mats: { iron: 12, copper: 6 }, ...more });
+const ship = res => { S.keepWorld(save, res.dest, res); report('ship', { items: [], mats: {}, ...res }); };
+const wait = () => { S.nextDay(save, () => .5); if (!save.days) { save.cash -= S.filterCost(save); assert(save.cash > 0); save.days += 5; } const r = { kind: 'wait', bodies: [] }; S.advance(save, r); assert(!S.threats(save, r).lost, 'threat missed'); if (save.threat?.id === 'swarm') ship({ rocks: 3 }); };
+
+go('cap bottle nozzle'); assert.equal(save.ch, 1);
+drone(30, ['powder']); assert.equal(save.ch, 2);
+until(3, 'cap binbag bottle nozzle');
+go('cap binbag bottle mint cardfins'); go('cap binbag bottle bottle mint cardfins'); go('foam binbag kit bottle bottle mint cardfins');
+go('foam binbag kit tube powder cardfins');
+until(4, 'foam binbag kit tube tube powder cardfins');
+go('foam nylon kit tube tube tube powder powder cardfins'); go('foam nylon kit alu powder powder powder powder powder powder powder powder powder powder cardfins');
+go('foam nylon kit alu sugar cardfins'); go('foam nylon kit alu alu sugar cardfins');
+until(5, 'cone nylon skate kit alu alu sugar cardfins', { lean: .14 });
+drone(50, [], { kills: 3 }); assert.equal(save.threat, null);
+go('cone nylon kit alu sugar alu alu sugar sugar cardfins', { strip: 1 });
+until(6, 'cone nylon kit alu sugar alu alu alu sugar sugar sugar cardfins', { strip: 1 });
+for (let i = 0; i < 2; i++) go('cone canvas spectro steel alcohol steelfins', { strip: 1 });
+go('cone canvas spectro steel alcohol steel steel alcohol alcohol steelfins', { strip: 1 });
+go('cone canvas cork spectro orange kero steelfins', { strip: 1 });
+until(7, 'capsule ring cork spectro orange kero steelfins', { strip: 1 }, true);
+console.log('ok so far: chapter', save.ch, S.fmtCash(save.cash), 'open', save.open);
+go('cone canvas cork kinetic spectro orange kero orange orange kero kero kero srb steelfins', { strip: 1, peak: 5e7 }); assert(save.twists.includes('A'), 'Kestrel not stopped');
+go('capsule ring ablate spectro orange hydro orange orange orange hydro hydro hydro srb steelfins', { strip: 1, peak: 1e8 }, true);
+until(8, 'capsule ring ablate lander orange hydro mega mega hydro hydro hydro hydro srb srb', { strip: 1, peak: 3.9e8, land: ['moon'] });
+until(9, 'probe lander spectro orange hydro mega mega hydro hydro hydro hydro srb srb', { land: ['mars'] });
+// Mars: the lander's rover builds the first terraformer, then the Swift ferries the rest
+S.keepWorld(save, 'mars', { terraformers: 1, world: {} }); wait(); assert.equal(save.ch, 10);
+assert.equal(S.buildShip({ ...save, mats: {} }), false, 'a ship needs metal'); drone(0); drone(0); assert(S.buildShip(save)); ship({ docked: true, dest: 'station' }); assert.equal(save.ch, 11);
+ship({ dest: 'mars', exo: true, terraformers: 4, world: {} }); assert.equal(save.ch, 12); while (save.ch < 13) wait();
+go('probe array orange nuclear mega mega nuclear nuclear nuclear steelfins'); go('probe array orange orange ion mega nuclear mega mega nuclear nuclear nuclear');
+go('probe array orange orange ion mega pulse');
+assert.match(S.missionProblem({ ...save, stack: ['ark', 'deut', 'pulse'] }), /orbit first/);
+until(14, 'biodome mega mega pulse'); assert(save.domeUp); assert.equal(save.threat.id, 'warden'); ship({ boss: true });
+go('probe array mega ion mega mega pulse'); go('probe array deut pulse deut deut pulse');
+go('probe array deut deut pulse deut deut pulse pulse'); go('probe array deut fusion deut deut fusion fusion');
+until(15, 'cryo array deut fusion deut deut fusion fusion');
+go('cryo array deut anti anti deut deut anti anti');
+until(16, 'cryo lander array exotic exotic warp deut deut anti anti', { land: ['haven'] });
+until(17, 'ark exotic exotic warp deut deut deut anti anti', { land: ['haven'] }, true);
+assert.equal(save.twists.join(''), 'ABCDE'); assert(save.people > 100, 'lost ' + (120 - save.people)); console.log('ok: the Ark lands on day', save.day, 'with', save.people, 'people,', S.fmtCash(save.cash));
