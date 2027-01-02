@@ -1,10 +1,10 @@
 // The shed, the rocket flight, and the glue between the other modes.
-{
+(() => {
 const $ = id => document.getElementById(id), KEY = 'savior', calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // ---- saved game ----
-const fresh = () => { const s = { ...START(), ...Bench.starter() }; return s; };
+const fresh = () => { const s = { ...START(), ...Bench.starter(), garage: Garage.starter() }; return s; };
 let save = fresh();
 try {
   const s = JSON.parse(localStorage.getItem(KEY)), old = JSON.parse(localStorage.getItem('bottle-to-warp'));
@@ -55,7 +55,7 @@ const pics = (() => {
 let mode = 'build', sel = -1, past = [], tab = 'engine', ship, noseLow = 0, flight, flames = [], debris = [], dist = 8, yaw = .3, pitch = .06, mid = 2, keys = {}, toastAt = 0, passed = 0, shown = 0, shake = 0, chute = null, countT = 0, countN = 0, sub = null, endT = 0;
 const pivot = new T.Group(), glowS = shockglow(); indoors.add(pivot); scene.add(glowS); glowS.visible = false;
 const free = o => o.traverse(m => m.geometry?.dispose()); // materials and textures are shared and kept
-const busy = () => !$('box').hidden || !$('talk').hidden || Bench.active || mode !== 'build';
+const busy = () => !$('box').hidden || !$('talk').hidden || Bench.active || Garage.active || mode !== 'build';
 
 function rebuild() {
   if (ship) { pivot.remove(ship.root); free(ship.root); }
@@ -161,6 +161,7 @@ function restart() { save = fresh(); past = []; sel = -1; store(); draw(); hub('
 
 // ---- after every trip ----
 function report(r, title, cause) {
+  while ((save.garageDay ??= save.day - 1) < save.day) { save.garageDay++; Garage.tick(save); }
   const won = advance(save, r), th = threats(save, r); r.threatWon = th.won?.id; const ach = Story.ACHIEVEMENTS.filter(a => { try { return !save.ach.includes(a.id) && a.test(save, r); } catch { return false; } }); save.ach.push(...ach.map(a => a.id)); store();
   if (won.length || th.won || ach.length) Snd.win();
   const got = {}; for (const id of r.f?.got || []) got[id] = (got[id] || 0) + 1;
@@ -202,7 +203,7 @@ function hub(from, intro = false) {
     if (save.people <= 0) return enter();
     if (go === 'shed') return workshop();
     if (go === 'bench') return Bench.open(save, { onChange: () => { store(); if (!Bench.active) again(); } });
-    if (go === 'missions') return board(again); if (go === 'ai') return aiBox(again);
+    if (go === 'garage') return openGarage(again); if (go === 'missions') return board(again); if (go === 'ai') return aiBox(again);
     if (go === 'outside') return outside(again); if (go === 'ship') return hangar(again);
     if (go === 'sleep') { const starved = nextDay(save); return report({ kind: 'wait', bodies: [], lines: [], starved, fresh: [], dead: 0 }, `Day ${save.day}`, save.forms ? `Mars is ${Math.round(save.terra)}% terraformed.` : 'You slept. Nothing broke in.'); }
     again();
@@ -211,7 +212,11 @@ function hub(from, intro = false) {
 
 // ---- drone, spaceship, waiting ----
 const lostBits = (type, res) => { if (res.lost && save.rigs[type]) Bench.repair(save, type, Bench.stats(save.rigs[type], type).modules.filter((id, i, a) => { const k = (res.saved || []).filter(x => x === id).length; return a.slice(0, i).filter(x => x === id).length >= k; })); };
-const rigOf = type => ({ ...Bench.stats(save.rigs[type], type), type });
+// A rig is its electronics (bench) times its mechanics (garage).
+const BODY = { drone: 'drone', rover: 'buggy', exo: 'exosuit' };
+function rigOf(type) { const r = { ...Bench.stats(save.rigs[type], type), type }, m = Garage.stats(save, BODY[type]); for (const k in m) r[k] = typeof r[k] === 'number' ? r[k] * m[k] : r[k] ?? m[k]; return r; }
+const openGarage = back => Garage.open(save, { vehicle: 'buggy', onChange: () => { store(); if (!Garage.active) back(); } });
+$('garage').onclick = () => { Snd.click(); $('build').hidden = true; openGarage(workshop); };
 function startSub(M, opts, done, music) { $('build').hidden = true; $('hud').hidden = true; $('box').hidden = true; sub = M; mode = 'sub'; Snd.engine(0, 0); Snd.wind(0); Snd.music(music); M.start(opts, r => { sub = null; Snd.motor(0, 0); Snd.laser(false); done(r); }); }
 // Out through the airlock into the wasteland, in any rig that works.
 const MARK = { 1: 'scrap', 4: 'complex' };
@@ -222,7 +227,7 @@ function outside(back) {
     const rig = all.find(r => r.type === d); if (!rig) return back?.();
     if (has(save, 'guard')) { rig.weapon *= 1.3; rig.armour *= 1.3; }
     const rigs = Object.fromEntries(all.filter(r => r.ok).map(r => [r.type, r]));
-    startSub(Field, { world: 'earth', spawn: 'home', site: { id: 'earth' }, rig, rigs, wind: save.wind, level: save.rigs.drone.level || 1, raiders: save.threat?.id === 'raiders' ? 4 : save.ch > 4 ? 2 : 0, drop: save.drop ? { id: save.drop, name: P[save.drop].name } : null, domeUp: save.domeUp, seen: save.seen, jobs: save.jobs, track: MARK[save.track] || null, launchReady: !missionProblem(save), ai: save.ai }, res => {
+    startSub(Field, { save, world: 'earth', spawn: 'home', site: { id: 'earth' }, rig, rigs, wind: save.wind, level: save.rigs.drone.level || 1, raiders: save.threat?.id === 'raiders' ? 4 : save.ch > 4 ? 2 : 0, drop: save.drop ? { id: save.drop, name: P[save.drop].name } : null, domeUp: save.domeUp, seen: save.seen, jobs: save.jobs, track: MARK[save.track] || null, launchReady: !missionProblem(save), ai: save.ai }, res => {
       lostBits(res.rigType || rig.type, res); const n = Object.values(res.mats || {}).reduce((a, b) => a + b, 0) + (res.items || []).length + (res.jobsDone || []).length;
       report(settleTrip(save, 'drone', res), res.lost ? 'Left in the sand' : n ? 'Good haul' : 'Empty hands', res.lost ? 'The rig is gone, but you made it back on foot.' : 'Back through the airlock.');
     }, storm || save.threat?.id === 'raiders' ? 'battle' : 'desert');
@@ -237,11 +242,11 @@ function hangar(back) {
     if (d === 'build') { buildShip(save); Snd.craft(); store(); draw(); return hangar(back); }
     if (!['fly', 'load', 'fight'].includes(d)) return back?.();
     const cap = SHIPS[save.ship].hold, hold = d === 'load' ? loadHold(save, cap) : {};
-    startSub(Ship, { level: save.ship, terra: save.terra, domeInSpace: save.domeUp, hold, holdCap: cap, mission: d === 'fight' ? t : null, hostiles: save.twists.includes('B') ? 2 + save.ship : 0, wind: save.wind }, res => {
+    startSub(Ship, { save, mods: Garage.stats(save, ['', 'swift', 'heron', 'albatross'][save.ship]), level: save.ship, terra: save.terra, domeInSpace: save.domeUp, hold, holdCap: cap, mission: d === 'fight' ? t : null, hostiles: save.twists.includes('B') ? 2 + save.ship : 0, wind: save.wind }, res => {
       if (res.domeLost && save.threat) save.threat.left = 1; // the Warden got through: the deadline is now
       if (res.lost || !['moon', 'mars'].includes(res.dest)) return shipHome(res, null, hold);
       const type = save.rigs.exo && Bench.stats(save.rigs.exo, 'exo').ok ? 'exo' : 'rover', b = BODIES.find(x => x.id === res.dest);
-      startSub(Field, { site: b, rig: rigOf(type), lander: false, carry: res.mats, terra: save.terra, built: save.worlds[b.id] || null, wind: b.id === 'mars' ? save.wind : 0, raiders: save.twists.includes('B') && b.id === 'mars' ? 2 : 0 }, g => { keepWorld(save, b.id, g); lostBits(type, g); shipHome({ ...res, items: g.items, mats: g.mats, rigLost: g.lost, exo: type === 'exo' && !g.lost, kills: (res.kills || 0) + (g.kills || 0), saved: g.saved }, b); }, 'field');
+      startSub(Field, { save, site: b, rig: rigOf(type), lander: false, carry: res.mats, terra: save.terra, built: save.worlds[b.id] || null, wind: b.id === 'mars' ? save.wind : 0, raiders: save.twists.includes('B') && b.id === 'mars' ? 2 : 0 }, g => { keepWorld(save, b.id, g); lostBits(type, g); shipHome({ ...res, items: g.items, mats: g.mats, rigLost: g.lost, exo: type === 'exo' && !g.lost, kills: (res.kills || 0) + (g.kills || 0), saved: g.saved }, b); }, 'field');
     }, fight && d === 'fight' ? 'battle' : 'space');
   });
 }
@@ -291,7 +296,7 @@ function padState() {
 function special() {
   const f = flight; if (rockNear(f)) return intercept(f); if (canOrbit(f)) { f.end = 'orbit'; return; }
   const b = canLand(f); if (!b) return; const ark = f.pod.id === 'ark';
-  startSub(Field, { site: b, rig: rigOf('rover'), lander: true, ark, carry: f.hold, terra: b.id === 'mars' ? save.terra : 0, built: save.worlds[b.id] || null, wind: 0, raiders: 0 }, g => {
+  startSub(Field, { save, site: b, rig: rigOf('rover'), lander: true, ark, carry: f.hold, terra: b.id === 'mars' ? save.terra : 0, built: save.worlds[b.id] || null, wind: 0, raiders: 0 }, g => {
     mode = 'fly'; $('hud').hidden = false; keys = {}; Snd.music('space');
     if (ark) { save.people = Math.round(save.people * (g.survivors ?? 1)); f.end = 'ark'; f.bodies.push(b.id); return; }
     const k = f.rovers.findIndex(r => r.moon), p = f.rovers.splice(k, 1)[0]; f.pay.splice(f.pay.indexOf(p), 1); f.payM -= p.m; f.hold = {};
@@ -310,7 +315,7 @@ function endFlight() {
 function afterFlight() {
   const f = flight, done = () => { const r = settle(save, f); store(); const pl = PLACES.filter(p => p[0] <= f.max).pop(); report(r, f.end === 'orbit' ? 'A dome among the stars' : f.end === 'ark' ? 'Haven' : fmtDist(f.max), `${CAUSE[f.end]}${f.hit ? ` Touchdown at ${f.hit.toFixed(1)} m/s.` : ''}${pl && f.max < 1e9 * LY * 1e9 ? ` Reached ${pl[1]}.` : ''}`); };
   if (!f.site) return done();
-  startSub(Field, { world: 'earth', spawn: f.site.id, site: f.site, rig: rigOf('rover'), lander: false, carry: {}, terra: 0, built: null, wind: save.wind, raiders: save.ch > 4 ? 2 : 0, seen: save.seen, jobs: [], track: null, domeUp: save.domeUp, ai: save.ai }, g => {
+  startSub(Field, { save, world: 'earth', spawn: f.site.id, site: f.site, rig: rigOf('rover'), lander: false, carry: {}, terra: 0, built: null, wind: save.wind, raiders: save.ch > 4 ? 2 : 0, seen: save.seen, jobs: [], track: null, domeUp: save.domeUp, ai: save.ai }, g => {
     mode = 'ending'; lostBits('rover', g); if (!g.lost) { f.cargo.push(...g.items, ...(Object.keys(g.mats || {}).length && !g.items.length ? [{ t: 'cash', v: 0 }] : [])); addMats(f.mats, g.mats); } else { const k = f.got.indexOf('skate'); if (k >= 0) f.got.splice(k, 1); } done();
   }, 'field');
 }
@@ -340,6 +345,7 @@ function frame(now) {
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
   if (!$('talk').hidden && typed < line.t.length) { typed += dt * 42; $('said').textContent = line.t.slice(0, typed); if ((blipAt -= dt) < 0) { blipAt = .085; Snd.blip(line.who); } if (typed >= line.t.length) face.talk?.(false); }
   if (Bench.active) return; // the bench draws itself
+  if (Garage.active) { const v = Garage.frame(dt); if (v) { if (v.camera.aspect !== cam.aspect) { v.camera.aspect = cam.aspect; v.camera.updateProjectionMatrix(); } show(v.scene, v.camera, v); } return; }
   if (sub) { const v = sub.frame($('talk').hidden && $('box').hidden ? dt : 0); if (v && sub) { if (v.camera.aspect !== cam.aspect) { v.camera.aspect = cam.aspect; v.camera.updateProjectionMatrix(); } show(v.scene, v.camera, v); } return; }
 
   const f = flight, out = mode !== 'build'; let s = f ? stageNow(f) : null;
@@ -418,4 +424,4 @@ $('goal').insertAdjacentHTML('afterend', '<div id="dial" aria-hidden="true"><i><
 $('goal').parentNode.style.cssText = 'position:absolute;top:14px;right:18px;max-width:46vw'; $('goal').style.cssText = 'position:static;max-width:none';
 window.Savior = { get save() { return save; }, get flight() { return flight; }, get mode() { return sub === Field ? 'field' : sub === Ship ? 'ship' : mode; }, store };
 draw(); hub('shed', !save.woke); requestAnimationFrame(frame);
-}
+})();

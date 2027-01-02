@@ -246,8 +246,7 @@ function makeScene() {
   const sky = new H.HemisphereLight('#5fd0d8', '#153a30', 1.5); s.add(sun, sun.target, sky); s.userData = { sun, sky };
   s.userData.follow = p => { sun.target.position.copy(p); sun.position.copy(p).addScaledVector(U.sun.value, 120); }; s.userData.follow(new H.Vector3()); return s;
 }
-// See-through things must not write into the normal and motion buffers, or occlusion draws their square outline.
-const veil = m => { m.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) }); return m; };
+const veil = m => m; // film() now fades normals and motion by opacity for every material; kept because many files call it
 // Dry plants: thorn scrub and bleached grass.
 function scrub(seed) { const R = rng(seed), out = [], A = lin('#3a2616'), B = lin('#a8875a'), C = lin('#7d8450'); for (let i = 0; i < 26; i++) { const a = R() * 6.28, l = .45 + R() * .75, t = .25 + R() * .9, x = Math.cos(a), z = Math.sin(a), P = k => [x * l * t * k, l * k * (1.1 - k * .25) + (R() - .5) * .06, z * l * t * k]; const pts = [[0, -.1, 0], P(.35), P(.7), P(1)]; out.push(paint(tube(pts, k => .02 * (1.15 - k), 7, 4), (px, py) => [...lerp(A, B, Math.min(1, py / l)), 0, .02 * py])); for (let j = 0; j < 5; j++) { const q = pts[1 + (R() * 3 | 0)], g = new H.SphereGeometry(.05 + R() * .05, 5, 4).scale(1, .5, 1.6).translate(q[0] + (R() - .5) * .18, q[1] + R() * .12, q[2] + (R() - .5) * .18); out.push(paint(g, () => [...lerp(C, B, R() * .6), 0, .03])); } } return merge(out); }
 function pebble(seed) { const g = H.mergeVertices(new H.IcosahedronGeometry(1, 5).deleteAttribute('uv').deleteAttribute('normal')); g.computeVertexNormals(); warp(g, .8, 1.3, seed * 5); g.scale(1, .55, .8); g.setAttribute('uv', new H.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; }
@@ -262,7 +261,7 @@ function sandDrift(n = 500, box = 70) {
 // quality 2: ambient occlusion, sun shafts, temporal anti-aliasing, lens; 1: no occlusion; 0: bloom only
 function film(r, scene, cam, { quality = 2, shafts = .55 } = {}) {
   const P = new H.RenderPipeline(r), sp = pass(scene, cam), F = TSLFX; let depth;
-  const M = mrt(quality ? { output, normal: S.packNormalToRGB(normalView), velocity } : { output }); if (quality) { const b = new H.BlendMode(H.NormalBlending); M.setBlendMode('normal', b); M.setBlendMode('velocity', b); } sp.setMRT(M); const beauty = sp.getTextureNode('output'); depth = sp.getTextureNode('depth'); let c = beauty;
+  const M = mrt(quality ? { output, normal: vec4(S.packNormalToRGB(normalView), output.a), velocity: vec4(velocity, 0, output.a) } : { output }); if (quality) { const b = new H.BlendMode(H.NormalBlending); M.setBlendMode('normal', b); M.setBlendMode('velocity', b); } sp.setMRT(M); const beauty = sp.getTextureNode('output'); depth = sp.getTextureNode('depth'); let c = beauty;
   if (quality > 1) { const nm = S.sample(u => S.unpackRGBToNormal(sp.getTextureNode('normal').sample(u))), g = F.ao(depth, nm, cam); g.resolutionScale = .5; g.radius.value = .9; g.scale.value = 1.25; const a = F.denoise(g.getTextureNode(), depth, nm, cam); c = vec4(c.rgb.mul(mix(vec3(.1, .2, .24), vec3(1), a.r)), c.a); }
   if (quality && shafts) { const gr = F.godrays(depth, cam, scene.userData.sun); gr.density.value = shafts; gr.maxDensity.value = .55; gr.distanceAttenuation.value = 1.6; const bl = F.bilateralBlur(gr.getTextureNode()); c = vec4(c.rgb.add(U.sunCol.mul(bl.r).mul(.17)), c.a); }
   if (quality) c = F.traa(c, depth, sp.getTextureNode('velocity'), cam);

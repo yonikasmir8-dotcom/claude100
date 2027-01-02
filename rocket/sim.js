@@ -228,7 +228,7 @@ function missionProblem(save) {
   if (save.drop && n.buy.includes(save.drop)) return `Your ${P[save.drop].name.toLowerCase()} came down in the wasteland. Go outside and fetch it, or cancel the order.`;
   return why || (locked ? `You have no more of these: ${P[locked].name}.` : n.cost > save.cash ? `You need ${fmtCash(n.cost - save.cash)} more.` : '');
 }
-const crewOf = save => P[save.stack[0]].crew === 120 ? save.people : save.crew ? Math.min(P[save.stack[0]].crew || 0, 1 + save.awake.length) : 0;
+const crewOf = save => P[save.stack[0]].crew === 120 ? save.people : save.crew ? Math.min(P[save.stack[0]].crew || 0, save.awake.length) : 0; // you always fly; crew are the people you took along
 const known = (save, id) => PARTS.indexOf(P[id]) < save.open;
 function startMission(save, guide) { const n = needs(save); if (missionProblem(save)) return null; save.cash -= n.cost; save.stock = n.left; return newFlight([...save.stack], { wind: save.wind, crew: crewOf(save), guide: has(save, 'pilot') ? { ...guide, hold: (guide?.hold || 0) + .15 } : guide, tough: has(save, 'mech') ? 1.6 : 1, rock: save.threat?.id === 'kestrel' }); }
 // Buys what the rocket still lacks. Now and then the dearest part comes down short and has to be fetched: returns its id.
@@ -259,7 +259,7 @@ function threats(save, r, passed = 1) {
   return out;
 }
 // ---- life in the biodome ----
-// One unit of air, water or food keeps one waking person going for a day. `days` is the store of air. Sleepers only need power.
+// You are a machine and need none of this. The pod hall takes one unit of air, water and food a day; every waking person takes another. `days` is the store of air. Sleepers only need power.
 const SLEEPERS = [
   { id: 'botany', name: 'Ines Moreau', role: 'Botanist', skill: 'Grows 2 more food a day', line: 'Who let the basil bolt?' },
   { id: 'mech', name: 'Tobias Renn', role: 'Mechanic', skill: 'Wrecked parts survive more often', line: 'Nothing is scrap until I say so.' },
@@ -275,7 +275,7 @@ const SLEEPERS = [
 const has = (save, id) => save.awake.includes(id);
 const BUILDS = { garden: 'Garden', recycler: 'Water recycler', scrubber: 'Air scrubber', solar: 'Power core', bunks: 'Bunks' };
 function flows(save) {
-  const u = save.up, b = k => save.broken[k] ? .3 : 1, mouths = 1 + save.awake.length, asleep = Math.max(0, save.people - mouths);
+  const u = save.up, b = k => save.broken[k] ? .3 : 1, mouths = 1 + save.awake.length, asleep = Math.max(0, save.people - save.awake.length);
   return {
     air: { have: save.days, make: u.scrubber * b('scrubber') + (has(save, 'air') ? 2 : 0), use: save.domeUp ? 0 : mouths },
     water: { have: save.water, make: (u.recycler * 1.5 - .5) * b('recycler') + (has(save, 'water') ? 2 : 0), use: mouths },
@@ -314,7 +314,7 @@ function domeEvent(save, id, fixed) {
   if (id === 'blackout' || id === 'storm') return { text: brk('solar') ? 'The power core is crippled until you repair it.' : lost(take('power', 30), 'power') };
   if (id === 'blight') { let n = 0; save.beds = save.beds.map(b => b && Math.random() < bad ? (n++, null) : b); return { text: n ? `${n} beds died.` : 'The garden is clean.' }; }
   if (id === 'fire') return { text: lost(take('food', 5), 'days of food') + (brk('garden') ? ' The garden is damaged.' : '') };
-  if (id === 'podfail') { const gone = fixed < (has(save, 'medic') ? .3 : .55) && save.people > 1 + save.awake.length; if (gone) save.people--; return { text: gone ? 'The sleeper in the pod died.' : 'The sleeper is stable.', died: gone }; }
+  if (id === 'podfail') { const gone = fixed < (has(save, 'medic') ? .3 : .55) && save.people > save.awake.length; if (gone) save.people--; return { text: gone ? 'The sleeper in the pod died.' : 'The sleeper is stable.', died: gone }; }
   if (id === 'knock') { if (fixed >= .5) { save.people++; save.rescued++; return { text: 'A stranger joins you. They take an empty pod.' }; } return { text: 'The knocking stops.' }; }
   return { text: '' };
 }
@@ -366,7 +366,7 @@ function settle(save, f, rnd = Math.random) {
   const worth = f.got.reduce((t, id) => t + P[id].cost, 0), fee = Math.round(worth * Math.min(.5, Math.abs(f.x) / 4e5)); for (const id of f.got) save.stock[id] = (save.stock[id] || 0) + 1;
   if (fee) lines.push([`Recovery truck, ${fmtDist(Math.min(2e7, Math.abs(f.x)))} away`, -fee]);
   save.cash = Math.max(0, save.cash + grant + sci - fee);
-  const dead = f.crew && !alive ? f.crew : 0; save.people -= dead; if (dead) save.awake.splice(0, dead - 1); // if you die, the next scientist's pod opens
+  const dead = f.crew && !alive ? f.crew : 0; save.people -= dead; if (dead) save.awake.splice(0, dead);
   save.open = unlockCount(save.open, f.max, old); save.record = Math.max(old, f.max);
   if (home) addMats(save.mats, f.mats); if (f.end === 'orbit') save.domeUp = true;
   const starved = nextDay(save, rnd);

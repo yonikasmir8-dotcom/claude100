@@ -22,6 +22,7 @@ until(6, 'cone nylon kit alu sugar alu alu alu sugar sugar sugar cardfins', { st
 for (let i = 0; i < 2; i++) go('cone canvas spectro steel alcohol steelfins', { strip: 1 });
 go('cone canvas spectro steel alcohol steel steel alcohol alcohol steelfins', { strip: 1 });
 go('cone canvas cork spectro orange kero steelfins', { strip: 1 });
+assert(S.wake(save, 'pilot') && S.wake(save, 'air')); save.up.bunks = 2;
 until(7, 'capsule ring cork spectro orange kero steelfins', { strip: 1 }, true);
 console.log('ok so far: chapter', save.ch, S.fmtCash(save.cash), 'open', save.open);
 go('cone canvas cork kinetic spectro orange kero orange orange kero kero kero srb steelfins', { strip: 1, peak: 5e7 }); assert(save.twists.includes('A'), 'Kestrel not stopped');
