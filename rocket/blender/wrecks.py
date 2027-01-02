@@ -5,7 +5,7 @@ reset(21); tau = math.tau
 rust = pm('rust', '#7a3a1e', 2, worn=.5, rust=.95, dust=.55, under='#5a2c18'); blue = pm('blue', '#4a6a70', 2, worn=.75, rust=.7, dust=.55); cream = pm('cream', '#c4b694', 2, worn=.65, rust=.7, dust=.5); yel = pm('yel', '#bf8a20', 2, worn=.65, rust=.65, dust=.5); grn = pm('grn', '#5b5f3c', 2, worn=.55, rust=.5, dust=.6); steel = pm('steel', '#6b665e', 2, metal=.7, worn=.2, rust=.8, dust=.4); dark = pm('dark', '#171615', 2, worn=.4, rust=.6, dust=.55); rub = pm('rub', '#141312', worn=0, rust=0, dust=.85, rough=.94, bump=.5); gl = glass()
 def cut(o, tool): # applied at once so the cutter never reaches the export
     m = o.modifiers.new('x', 'BOOLEAN'); m.object = tool; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); mt = o.data.materials[0]; o.modifiers.clear(); o.data = me; me.materials.clear(); me.materials.append(mt); [setattr(p, 'material_index', 0) for p in me.polygons]; bpy.data.objects.remove(tool)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); mt = o.data.materials[0]; o.modifiers.clear(); o.data = me; me.materials.clear(); me.materials.append(mt); [setattr(p, 'material_index', 0) for p in me.polygons]; bpy.data.objects.remove(tool); assert len(me.polygons) > 20, 'boolean ate the body'
 def tool(size, loc, rot=(0, 0, 0), r=None): # boolean cutter, never exported
     o = cyl(r, size, loc, dark, rot=rot, n=20, bevel=0) if r else box(size, loc, dark, rot=rot, bevel=0); kit.GROUPS[kit._group]['obs'].remove(o); return o
 def wheel(loc, q=.33, w=.22, tilt=0, flat=True, bare=False, yaw=0):
@@ -46,7 +46,7 @@ def car(m, m2, L=4.5, W=.86, belt=.86, sill=.28, nose=-.72, cab0=-.75, cab1=.95,
     plate([(-.45, -.28), (.42, -.28), (.42, .22), (-.45, .22)], .03, (W + .32, cab0 + .25, (belt + sill) / 2 + .02), m2, rot=(math.pi / 2, 0, -.55), dent=.03)
     drift(1.5, 1.3, .55, (-.55, h - .5, -.05)); drift(1.2, 1.7, .4, (W * .8, -h + 1, -.05))
 spot('sedan', 5); car(blue, rust)
-spot('van', 5); car(cream, cream, L=4.8, W=.93, belt=1.12, sill=.3, cab0=-1.55, cab1=-.2, roof=2.02, van=True)
+spot('van', 5); car(cream, cream, L=4.8, W=.93, belt=1.12, sill=.3, cab0=-1.35, cab1=-.1, roof=2.02, van=True)
 for s in (-1, 1): plate([(-1.15, -.42), (1.1, -.42), (1.05, .4), (-1.12, .42)], .012, (s * .85, 1.05, 1.55), cream, rot=(math.pi / 2, 0, math.pi / 2), dent=.05)
 spot('bus', 7)
 W, L, H = 1.25, 5.4, 3.0

@@ -208,8 +208,34 @@ function finSet(id, r, h) {
 const boosterSet = (p, r) => around(2, r + p.r * 1.08, () => grp(
   cyl(p.r, p.r, p.l * .78, p.id === 'srb' ? hull('#eceee9', { rows: 6, cols: 5, text: '80 T', stripe: '#d7382b', sy: .05 }) : hull('#2f6f8f', { rows: 2, text: 'WHEE', font: 190, stripe: '#f0b429', metalness: 0 })),
   turn(scaled([[1, .39], [.85, .43], [.45, .48], [.01, .5]], p.r, p.l), mat('#d7382b', { roughness: .4 })), cyl(p.r * .55, p.r * .85, p.l * .11, metal('#40474b'), -p.l * .445), ...[.25, -.25].map(y => box(p.r * .7, .07, p.r * .5, metal('#8b959a'), -p.r, y * p.l))));
+// ---- Blender models, where they have loaded ----
+const hasPart = (a, p) => typeof Assets !== 'undefined' && Assets.has(a) && !!Assets.names(a)?.includes(p);
+// Glass is added here because the baked parts are solid.
+const GLAZE = {
+  kit: p => [cyl(p.r * .84, p.r * .84, p.l * .78, glass('#d5f3ee', { opacity: .28 }), -p.l * .04)],
+  exotic: p => bottle(p, glow('#7d5be0', .7), mat('#332b52', { side: T.DoubleSide }), metal('#272c33')),
+  biodome: p => [at(geodesic(p.r * .98, 2), 0, p.l * .5 - p.r * .98, 0)], ark: p => [at(geodesic(p.r * .8, 2), 0, p.l * .5 - p.r * .8, 0)],
+  crystal: p => [mesh(new T.OctahedronGeometry(p.r * .62).scale(1, 1.5, 1), glass('#ffb0dc', { opacity: .5, flatShading: true, emissive: '#b8307e', emissiveIntensity: .5 }), 0, p.l * .08), mesh(new T.OctahedronGeometry(p.r * .3).scale(1, 1.6, 1), glow('#ff8ad0', 1.6), 0, p.l * .08)],
+};
+function modelled(p, g) { // true when the part came from parts.glb
+  if (!hasPart('parts', p.id)) return false; const names = Assets.names('parts');
+  for (const n of [p.id, p.id + '_glow']) if (names.includes(n)) { const o = Assets.part('parts', n); o.position.set(0, 0, 0); g.add(o); }
+  if (GLAZE[p.id]) g.add(...GLAZE[p.id](p)); return true;
+}
+// A whole vehicle fitted to radius R round its centre (or standing on y=0), lit parts riding with what they belong to.
+// Returns null until the file is there. userData.parts has every moving part by name.
+function vehicle(name, R, { stand = 0, nest = {} } = {}) {
+  if (typeof Assets === 'undefined' || !Assets.has(name)) return null;
+  const o = Assets.get(name), q = o.userData.parts, g = new T.Group(); o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o), c = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), k = stand ? stand / z.y : R * 2 / Math.max(z.x, z.y, z.z);
+  for (const n in q) if (n.endsWith('_glow') && q[n.slice(0, -5)]) q[n.slice(0, -5)].attach(q[n]); for (const n in nest) if (q[n] && q[nest[n]]) q[nest[n]].attach(q[n]);
+  o.scale.multiplyScalar(k); o.position.set(-c.x * k, stand ? -b.min.y * k : -c.y * k, -c.z * k); g.add(o); g.userData.parts = q; g.userData.scale = k; g.updateMatrixWorld(true); return g;
+}
+const named = (g, re) => Object.keys(g.userData.parts).filter(n => re.test(n) && !n.endsWith('_glow')).sort().map(n => g.userData.parts[n]);
+// Where a ship's engines breathe out, in the group's own space
+const nozzles = (g, re, color) => named(g, re).map(o => { const b = new T.Box3().setFromObject(o), c = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()); return { x: c.x, y: c.y, z: b.min.z + z.z * .04, r: Math.min(z.x, z.y) * .42, color }; });
 function shape(id) {
   const p = P[id] || { id, kind: 'pod', r: 1.9, l: 4.5 }, g = new T.Group(); // ids not in the list yet still draw
+  if (modelled(p, g)) return g;
   g.add(...(p.kind === 'fins' ? finSet(id, .5, 1.6) : p.kind === 'boost' ? boosterSet(p, p.r * .4) : SHAPES[id] ? SHAPES[id](p) : tank(p, hull('#9aa3a8'))));
   return bake(g);
 }
@@ -359,7 +385,6 @@ const sky = makeSky();
 
 // ---- Launch site: a scrapyard spaceport in the dune sea. Belongs in a Look.makeScene() scene with the 'desert' preset. Pad top is y=0. ----
 // Blender models are used where they have loaded; the plain shapes here stand in until then.
-const hasPart = (a, p) => typeof Assets !== 'undefined' && Assets.has(a) && !!Assets.names(a)?.includes(p);
 const orange = () => mat('#c9551c', { roughness: .5 }), grey = () => mat('#4a4844', { roughness: .6, metalness: .3 }), white = o => hull('#d9d3c6', { rows: 2, cols: 6, dirt: 1.6, ...o }), strip = () => glow('#fff0d8', 2.2);
 // A model scaled to a height, feet on the ground
 function fitted(a, p, tall) { const o = Assets.part(a, p); o.position.set(0, 0, 0); const b = new T.Box3().setFromObject(o), g = grp(o); if (tall) { const k = tall / (b.max.y - b.min.y); o.scale.multiplyScalar(k); o.position.y = -b.min.y * k; } return g; }
@@ -522,6 +547,7 @@ const LANDMARKS = () => [
 
 // ---- Vehicles, about 1 unit in radius, facing +z ----
 function droneModel() {
+  const v = vehicle('drone', 1); if (v) { v.userData.rotors = named(v, /^rotor/); return v; }
   const g = new T.Group(), rotors = [], M4 = [[1, 1], [-1, 1], [1, -1], [-1, -1]], arms = [], legs = [], screws = [];
   g.add(at(grp(...bottle({ r: .2, l: .85 }, mat('#3f9c82', { transparent: true, opacity: .6 }), label(), mat('#f4f4ef'))), 0, -.12, -.02, Math.PI / 2), box(.5, .02, .72, mat('#22282a', { roughness: .35, metalness: .3 }), 0, .1), box(.5, .02, .72, mat('#22282a', { roughness: .35, metalness: .3 }), 0, .2), at(board(.34, .44, 2), 0, .225, .08), box(.3, .07, .24, hull('#c98d22', { rows: 1, cols: 2, text: '11 V', font: 200 }), 0, .15, -.2));
   for (const [a, b] of M4) { screws.push([a * .21, .22, b * .31]); legs.push([a * .2, .1, b * .22, a * .3, -.4, b * .3, .02]); }
@@ -534,6 +560,7 @@ function droneModel() {
   g.userData.rotors = rotors; rotors.forEach(r => bake(r)); return bake(g, rotors);
 }
 function roverModel() {
+  const v = vehicle('buggy', 1); if (v) { v.userData.wheels = named(v, /^wheel/); return v; }
   const g = new T.Group(), wheels = [], links = [];
   g.add(box(.78, .24, 1.2, foil(), 0, .05), box(.84, .03, 1.28, hull('#d5dad8', { rows: 1, cols: 4 }), 0, .19), at(board(.5, .42, 4), 0, .215, .3), at(box(1.05, .03, .62, solar()), 0, .42, -.32, .12), beams([[.25, .2, -.3, .25, .4, -.3, .018], [-.25, .2, -.3, -.25, .4, -.3, .018]], metal('#888')),
     cyl(.05, .06, .08, metal('#59646a'), .24, .3, .5), cyl(.025, .03, .55, metal('#c7cdcf'), .5, .3, .5), box(.28, .15, .15, hull('#eceee9', { rows: 1, cols: 2 }), .3, .82, .52), ...[-.06, .06].map(x => at(cyl(.045, .045, .05, glow('#7fd6c2', 1.6)), .3 + x, .82, .61, Math.PI / 2)), cable([[.24, .24, .42], [.22, .5, .44], [.27, .78, .46]], .012, WIRE.red()), cable([[.1, .24, .3], [.2, .32, .42], [.28, .26, .5]], .012, WIRE.teal()), cable([[-.15, .24, .25], [-.3, .3, .1], [-.38, .1, -.1]], .014, WIRE.yel()),
@@ -542,6 +569,7 @@ function roverModel() {
   g.add(beams(links, metal('#c7cdcf'), 8)); g.userData.wheels = wheels; wheels.forEach(w => bake(w)); return bake(g, wheels);
 }
 function landerModel() {
+  const v = vehicle('lander', 1); if (v) { const c = nozzles(v, /^engine/, '#ffc45e')[0] || { x: 0, y: -.6, z: 0, r: .2 }; v.userData.jets = [{ x: c.x, y: -.62, z: 0, r: c.r * .8, color: '#ffc45e' }]; v.userData.legs = named(v, /^leg/); return v; }
   const g = new T.Group(), b = [], r = .62;
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a); b.push([c * .62, -.3, s * .62, c * .98, -.78, s * .98, .028], [c * .45 - s * .2, -.25, s * .45 + c * .2, c * .86, -.56, s * .86, .02], [c * .45 + s * .2, -.25, s * .45 - c * .2, c * .86, -.56, s * .86, .02]); g.add(actuator([c * .5, .1, s * .5], [c * .98, -.78, s * .98], .045, '#c7cdcf'), cyl(.17, .2, .05, metal('#c7cdcf'), -.8, c * .98, s * .98), ball(.03, glow('#ff6a2b', 3), c * r, .22, s * r)); }
   g.add(mesh(new T.CylinderGeometry(r, r, .5, 8), foil(), 0, -.08), mesh(new T.CylinderGeometry(r * .55, r * .95, .34, 8), hull('#dfe3e0', { rows: 2, cols: 8, text: 'DOME-120' }), 0, .33), cyl(.16, .2, .1, metal('#59646a'), .54), turn([[.01, 0], [.14, .02], [.25, .1]], mat('#f2f3ee', { side: T.DoubleSide }), .62), ball(.1, glow('#7fd6c2', 1.2), 0, .34, .42), turn([[.1, -.3], [.13, -.4], [.28, -.62]], metal('#4b5358', { side: T.DoubleSide })), beams(b, metal('#c7cdcf')));
@@ -549,7 +577,9 @@ function landerModel() {
 }
 // Powered exoskeleton, 2 units tall, feet at y=0. Each leg and arm is a pivot; userData.bend on it is the knee or elbow pivot.
 // wearer=false leaves it empty and half built, as it stands in the shed.
+const LIMBS = { torso: 'hips', head: 'torso', arm_l: 'torso', arm_r: 'torso', fore_l: 'arm_l', fore_r: 'arm_r', hand_l: 'fore_l', hand_r: 'fore_r', leg_l: 'hips', leg_r: 'hips', shin_l: 'leg_l', shin_r: 'leg_r', foot_l: 'shin_l', foot_r: 'shin_r' };
 function exoModel(wearer = true) {
+  const v = vehicle('exosuit', 1, { stand: 2, nest: LIMBS }); if (v) { const q = v.userData.parts; v.userData.legs = [q.leg_l, q.leg_r]; v.userData.arms = [q.arm_l, q.arm_r]; for (const e of ['l', 'r']) { q['leg_' + e].userData.bend = q['shin_' + e]; q['arm_' + e].userData.bend = q['fore_' + e]; } return v; }
   const g = new T.Group(), legs = [], arms = [], suit = worn('#c9c3b2', { roughness: .95 }), frame = metal('#39464b'), plate = hull('#d9622b', { rows: 2, cols: 3, dirt: 1.4 });
   const limb = (r, a, b) => { const o = mesh(new T.CapsuleGeometry(r, a - b - r, 6, 16), suit, 0, (a + b) / 2); return o; };
   if (wearer) g.add(mesh(new T.CapsuleGeometry(.17, .34, 8, 20).scale(1.15, 1, .85), suit, 0, 1.3), ball(.155, mat('#e9eae4', { roughness: .35 }), 0, 1.76), at(mesh(new T.SphereGeometry(.13, 28, 18).scale(1, .85, .8), mat('#c98d22', { metalness: 1, roughness: .08 })), 0, 1.77, .07), ring(.11, .025, metal('#c9cfd0'), 1.62), box(.24, .16, .08, hull('#e9eae4', { rows: 1, cols: 2 }), 0, 1.38, .17), ...[-1, 0, 1].map(i => ball(.014, glow(['#ff6a2b', '#ffcf86', '#7fd6c2'][i + 1], 3), i * .06, 1.4, .215)));
@@ -572,6 +602,7 @@ function exoModel(wearer = true) {
 }
 // The player's ships: 1 Swift (a fast dart), 2 Heron (a hauler), 3 Albatross (the big one).
 function shipModel(level = 1) {
+  const v = vehicle(['swift', 'heron', 'albatross'][level - 1] || 'swift', 1); if (v) { v.userData.jets = nozzles(v, /^engine/, '#8fe0ff'); return v; }
   const g = new T.Group(), jets = [], k3 = Math.max(0, Math.min(2, level - 1)), acc = ['#d9622b', '#3f9c82', '#c99a3a'][k3], fat = [.2, .27, .33][k3], span = [.78, .7, .85][k3], skin = hull('#e6e8e3', { rows: 5, cols: 10, stripe: acc, sy: .3, text: ['SWIFT', 'HERON', 'ALBATROSS'][k3], dirt: .9 }), dark = hull('#3c484d', { rows: 3, cols: 6 });
   const body = at(turn([[.01, 1], [.28, .9], [.62, .62], [.95, .2], [1, -.2], [.9, -.62], [.7, -.82], [.5, -.84]].map(([r, y]) => [r * fat, y]), skin), 0, 0, 0, Math.PI / 2); body.scale.x = 1.15;
   const hood = ball(1, glass('#174a52', { opacity: .8, emissive: '#0c3a3c', emissiveIntensity: .6 }), 0, fat * .68, .34); hood.scale.set(fat * .5, fat * .48, fat * 1.45); const ribs = beams([-.5, 0, .5].flatMap(t => { const z = .34 + t * fat * 1.45, q = Math.sqrt(1 - t * t), pts = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI; pts.push([Math.cos(a) * fat * .51 * q, fat * .68 + Math.sin(a) * fat * .49 * q, z, Math.cos(b) * fat * .51 * q, fat * .68 + Math.sin(b) * fat * .49 * q, z, .009]); } return pts; }), metal('#8b959a')); g.add(body, hood, ribs);
@@ -585,10 +616,14 @@ function shipModel(level = 1) {
   if (level > 2) g.add(at(geodesic(.17, 1), 0, fat * .8, -.25), at(ring(.62, .035, glow('#5f8dff', 2)), 0, 0, -.55), at(ring(.62, .06, metal('#39435c')), 0, 0, -.5));
   g.add(at(cyl(.05, .07, .1, metal('#c99a3a')), 0, 0, 1, Math.PI / 2)); g.userData.jets = jets; return bake(g);
 }
-// The Firsts' machines: bone-white shells, black joints, red eyes. userData: rotors (raider), jets (interceptor, warden), turrets, nodes, core (warden).
+// Enemies. 'raider' pursuit car and 'rig' war truck on land, 'scout' drone, 'interceptor' and 'warden' in space.
+// userData: wheels and turrets (cars), rotors (scout), jets (interceptor, warden), nodes, core (warden).
 function enemyModel(kind) {
+  const v = vehicle({ raider: 'raider', rig: 'warrig', scout: 'scout', interceptor: 'interceptor' }[kind], 1);
+  if (v) { const u = v.userData; if (kind === 'interceptor') { u.jets = nozzles(v, /^engine/, '#ff5a3a'); if (!u.jets.length) u.jets = [-.2, .2].map(x => ({ x, y: 0, z: -.9, r: .1, color: '#ff5a3a' })); } else if (kind === 'scout') u.rotors = named(v, /^rotor/); else { u.wheels = named(v, /^wheel/); u.turrets = named(v, /^turret/); } return v; }
+  if (kind === 'raider' || kind === 'rig') { const r = roverModel(), spikes = []; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) spikes.push([s * .6, .1, -.6 + i * .3, .05, .3, .05, 0, 0, -s * 1.4]); r.add(copies(new T.ConeGeometry(1, 1, 8), worn('#6b4a38', { metalness: .5 }), spikes)); r.userData.turrets = []; return r; }
   const g = new T.Group(), bone = hull('#dcd8ce', { rows: 4, cols: 7, metalness: .25, rough: .35, dirt: .5 }), black = hull('#1b2022', { rows: 3, cols: 5, metalness: .7, rough: .35, dirt: .3 }), eye = glow('#ff2a1a', 3), mark = (r, x, y, z, rx = 0, ry = 0) => g.add(at(firstsMark(r), x, y, z, rx, ry));
-  if (kind === 'raider') {
+  if (kind === 'scout') {
     const rotors = []; g.add(ball(.34, black), mesh(new T.SphereGeometry(.4, 36, 18, 0, Math.PI * 2, 0, 1.25).scale(1, .9, 1.15), bone), at(cyl(.1, .13, .12, metal('#333')), 0, -.04, .36, Math.PI / 2), at(ball(.075, eye), 0, -.04, .42), at(board(.3, .22, 31), 0, -.3, -.05, Math.PI));
     for (let i = 0; i < 3; i++) { const a = i * 2.094 + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), r = grp(box(.5, .012, .06, black), ball(.04, black)); r.position.set(c * .78, .16, s * .78); rotors.push(r); g.add(r, at(ring(.29, .035, bone), c * .78, .16, s * .78, Math.PI / 2), beams([[c * .3, 0, s * .3, c * .78, .1, s * .78, .045]], black), cyl(.05, .07, .12, metal('#39464b'), .08, c * .78, s * .78)); const b = a + 1.047, cb = Math.cos(b), sb = Math.sin(b); g.add(actuator([cb * .25, -.2, sb * .25], [cb * .52, -.38, sb * .52], .035, '#dcd8ce'), actuator([cb * .52, -.38, sb * .52], [cb * .36, -.78, sb * .36], .025, '#1b2022')); }
     for (const s of [-1, 1]) g.add(at(cyl(.03, .035, .4, metal('#4b5459')), s * .17, -.2, .34, Math.PI / 2), at(cyl(.018, .018, .01, glow('#ff6a2b', 2)), s * .17, -.2, .545, Math.PI / 2)); mark(.11, 0, .355, .1, -Math.PI / 2 + .25); g.userData.rotors = rotors;

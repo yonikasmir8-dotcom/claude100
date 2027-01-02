@@ -1,10 +1,5 @@
 """Materials and building helpers for the wasteland props. Same bake node names as kit.mat, so kit.finish bakes them."""
 import bpy, bmesh, math, json, os, struct, sys
-def _kit(): # kit.mat() reuses its `paint` argument as a local name; rename the local in memory until kit.py is fixed
-    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'); t = open(p).read()
-    if '    paint = mix(' in t: t = t.replace("    paint = mix(math_('MULTIPLY', big", "    coat = mix(math_('MULTIPLY', big").replace("paint = mix(math_('MULTIPLY', fine, .16), paint,", "coat = mix(math_('MULTIPLY', fine, .16), coat,").replace("ramp(chip, .05, .5), paint, primer", "ramp(chip, .05, .5), coat, primer")
-    m = type(sys)('kit'); m.__file__ = p; sys.modules['kit'] = m; exec(compile(t, p, 'exec'), m.__dict__)
-_kit()
 import kit
 from kit import *
 SAND = (.56, .31, .145, 1)

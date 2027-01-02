@@ -6,8 +6,8 @@ C = [pm(n, c, 2, worn=.7, rust=r, dust=.45) for n, c, r in (('r1', '#8a3420', .7
 def crushed(x, y, z, a, m, L=4.2, W=1.7, H=.5): # a car pressed flat
     M_ = Matrix.Rotation(a, 4, 'Z'); P = lambda *p: tuple(V(x, y, z) + (M_ @ V(*p)))
     for h, k in ((.0, 1.), (.5, .93)):
-        o = plate([(-W / 2 * k, -L / 2), (W / 2 * k, -L / 2 * 1.02), (W / 2, L / 2 * .98), (-W / 2, L / 2)], .03, P(0, 0, h * H + .1), m, rot=(R.uniform(-.03, .03), R.uniform(-.04, .04), a), dent=.2, cuts=9)
-    for s in (-1, 1): plate([(-L / 2, 0), (L / 2, 0), (L / 2 * .95, H * .8), (-L / 2 * .9, H * .9)], .03, P(s * W / 2, 0, .08), m, rot=(math.pi / 2, 0, a + math.pi / 2), dent=.16, cuts=6)
+        o = plate([(-W / 2 * k, -L / 2), (W / 2 * k, -L / 2 * 1.02), (W / 2, L / 2 * .98), (-W / 2, L / 2)], .03, P(0, 0, h * H + .1), m, rot=(R.uniform(-.03, .03), R.uniform(-.04, .04), a), dent=.2, cuts=6)
+    for s in (-1, 1): plate([(-L / 2, 0), (L / 2, 0), (L / 2 * .95, H * .8), (-L / 2 * .9, H * .9)], .03, P(s * W / 2, 0, .08), m, rot=(math.pi / 2, 0, a + math.pi / 2), dent=.16, cuts=4)
     for s in (-1, 1): box((W * .9, .12, .16), P(0, s * (L / 2 + .03), .3), steel, rot=(0, R.uniform(-.1, .1), a), bevel=.02, seg=1); cyl(.24, .18, P(W * .46, s * L * .3, .22), dark, rot=(R.uniform(-.4, .4), math.pi / 2, a), n=14)
 def stack(n, seed):
     z = 0

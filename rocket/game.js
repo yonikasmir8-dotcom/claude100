@@ -137,7 +137,7 @@ function talk(ls, mood, then) { lines = (ls || []).map(l => ({ mood, ...plain(l)
 function nextLine() {
   line = lines.shift(); if (!line) { $('talk').hidden = true; face?.talk(false); const f = afterTalk; afterTalk = null; return f?.(); }
   const k = line.who === 'firsts' ? 'firsts' : 'pell', mute = line.who === 'dome' || line.who === 'raider' || line.who === 'bot';
-  if (k !== faceKind) { $('face').innerHTML = ''; face = k === 'firsts' ? Story.firsts($('face')) : Story.portrait($('face')); faceKind = k; }
+  if (k !== faceKind) { $('face').innerHTML = ''; face = k === 'firsts' ? Story.firsts($('face')) : Story.portrait($('face'), save.ai); faceKind = k; }
   face.mood?.(line.mood || 'calm'); face.talk?.(true); $('who').textContent = { firsts: 'Speaker of the Firsts', dome: 'The dome', raider: 'Raider radio', bot: 'You' }[line.who] || 'Your memory'; $('face').style.visibility = mute ? 'hidden' : '';
   typed = calm ? 1e4 : 0; $('said').textContent = calm ? line.t : ''; $('talk').hidden = false; $('more').focus();
 }

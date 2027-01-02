@@ -113,8 +113,8 @@ const Snd = (() => {
     alarm() { tone('square', 740, 740, 0, .01, .14, .09); tone('square', 560, 560, .17, .01, .14, .09); },
     win() { [60, 64, 67, 72, 76, 79].forEach((n, i) => { tone('triangle', hz(n), hz(n), i * .1, .01, .9, .17); tone('sine', hz(n + 12), hz(n + 12), i * .1, .01, .6, .07); }); [48, 60, 64, 67].forEach(n => tone('sawtooth', hz(n), hz(n), .62, .05, 1.6, .045)); },
     data() { for (let i = 0; i < 7; i++) { const f = hz(84 + [0, 3, 7, 10, 12][Math.floor(Math.random() * 5)]); tone('square', f, f, i * .05, .002, .035, .06); } tone('sine', 1560, 1560, .38, .004, .25, .14); },
-    // pass 'firsts', 'raider' or 'bot' for a voice other than Pell's
-    blip(who) { const f = who === 'firsts' ? rand(84, 100) : who === 'raider' ? rand(105, 150) : who === 'bot' ? rand(520, 760) : rand(165, 230); tone('triangle', f, f * rand(.8, 1.15), 0, .006, .06, .4); tone('sawtooth', f * 2.02, f * 1.8, 0, .006, who === 'firsts' ? .16 : .045, .035); if (who === 'raider') hiss('bandpass', 1800, 1300, 2, 0, .004, .07, .5); },
+    // pass 'firsts', 'raider' or 'bot' for a voice other than the robot's own memory
+    blip(who) { const f = who === 'pell' || !who ? [175, 196, 220, 262][Math.floor(Math.random() * 4)] : who === 'firsts' ? rand(84, 100) : who === 'raider' ? rand(105, 150) : who === 'bot' ? rand(520, 760) : rand(165, 230); tone('triangle', f, f * rand(.8, 1.15), 0, .006, .06, .4); tone('sawtooth', f * 2.02, f * 1.8, 0, .006, who === 'firsts' ? .16 : .045, .035); if (who === 'raider') hiss('bandpass', 1800, 1300, 2, 0, .004, .07, .5); },
 // no argument: exosuit. 'metal' and 'grass' are boots on deck plate and undergrowth
     step(on) {
       if (on === 'metal') { tone('sine', rand(120, 150), 60, 0, .002, .08, .35); tone('triangle', rand(420, 540), 390, 0, .001, .16, .1); hiss('bandpass', 1500, 700, 2, 0, .001, .05, .3); }

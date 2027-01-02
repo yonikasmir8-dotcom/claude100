@@ -1,9 +1,6 @@
 """Shared pieces for vehicles, suits and ships, on top of kit.py."""
-import sys, types, os
-# kit.mat() reuses the name of its `paint` argument for a shader socket; rename the socket so paint slots work. No effect once kit.py is fixed.
-kit = types.ModuleType('kit'); kit.__file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'); sys.modules['kit'] = kit
-exec(compile(open(kit.__file__).read().replace("    paint = mix(math_('MULTIPLY', big, .5)", "    coat = mix(math_('MULTIPLY', big, .5)").replace("; paint = mix(math_('MULTIPLY', fine, .16), paint,", "; coat = mix(math_('MULTIPLY', fine, .16), coat,").replace("c = mix(ramp(chip, .05, .5), paint, primer)", "c = mix(ramp(chip, .05, .5), coat, primer)"), 'kit.py', 'exec'), kit.__dict__)
 from kit import *
+import kit
 PI = math.pi; SIDE = (0, PI / 2, 0); FWD = (PI / 2, 0, 0)
 
 def panels(m, w=.6, h=.35, r=1., gap=.006, dark=.35, tint=.16):

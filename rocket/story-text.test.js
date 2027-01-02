@@ -8,6 +8,9 @@ for (const k of ['rescue', 'mast', 'cache', 'camp', 'convoy', 'filters']) lines(
 lines(Story.wake, 'wake'); assert.deepEqual(Story.wake.map(w => w.id), ['wake', 'panel', 'wire1', 'wire2', 'wire3', 'short', 'splice', 'breaker', 'hatch', 'garden', 'desert']);
 assert.equal(Story.ai.length, 6); Story.ai.forEach((a, i) => lines(a, 'ai ' + i));
 for (let i = 0; i < 17; i++) { assert.equal(lines(Story.brief(i, { ai: 0 }), 'short brief ' + i), 1); assert.equal(Story.brief(i, { ai: 1 }), Story.chapters[i]); } assert.deepEqual(Story.brief(17, {}), []);
+const { PROGRAMS } = require('./sim.js'); assert.equal(Object.keys(Story.program).join(), PROGRAMS.map(p => p.id).join()); for (const p of PROGRAMS) assert(lines(Story.program[p.id], 'program ' + p.id) <= 3);
+const said = JSON.stringify([Story.wake, Story.ai, Story.program, Story.memories, Story.chapters, Story.events, Story.threat, Story.twist, Story.ending(120, {})]);
+assert(!/Tansy|scientist/i.test(said), 'the voice is the robot itself'); assert(!/white shell|orange trim|odd hand|chest plate/i.test(said), 'the robot is a bare frame, see blender/reference');
 for (const k of ['idle', 'low', 'hot', 'hurt', 'dust', 'fall', 'load', 'fixed', 'wake', 'memory', 'fabricate', 'paint']) lines([Story.bot(k)], 'bot ' + k);
 for (let n = 0; n < 12; n++) lines(Story.reboot(n), 'reboot ' + n);
 for (const k of ['spot', 'chase', 'hit', 'dead', 'flee', 'idle']) lines([Story.radio(k)], 'radio ' + k);
@@ -19,7 +22,7 @@ assert.match(Story.ending(87, {})[0], /^87 /);
 for (const id of ['raiders', 'kestrel', 'swarm', 'warden']) for (const k of ['warn', 'won', 'lost']) lines(Story.threat[id][k], id + ' ' + k);
 for (const k of 'ABCDE') lines(Story.twist[k], 'twist ' + k);
 // the secret must hold: only missions 13 and 16 always come after twist C (see `need` in sim.js)
-assert(!/only ever one|in half|your shape|what we are|same machine/i.test(JSON.stringify([Story.wake, Story.ai, Story.memories, Story.chapters.filter((_, i) => i !== 13 && i !== 16), Story.events, Story.side])));
+assert(!/switch off the pods|we built you|refused|"No\.\\?"/i.test(JSON.stringify([Story.wake, Story.ai, Story.program, Story.memories, Story.chapters.filter((_, i) => i !== 13 && i !== 16), Story.events, Story.side])));
 // the player is a robot: nobody may tell it to breathe, eat, drink or sleep
 assert(!/your (air|breath|lungs|eyes|heart)|go to sleep|breathe (in|small|slowly)|have a glass|you are the scientist/i.test(JSON.stringify([Story.wake, Story.ai, Story.memories, Story.chapters, Story.events, Story.threat, Story.twist])));
 assert(/garage/.test(Story.chapters[1].join()) && /fabricator/.test(Story.chapters[1].join()));
