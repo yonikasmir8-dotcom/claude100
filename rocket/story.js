@@ -1,33 +1,59 @@
-// Pell's lines, the twists, the portraits, and the achievements. Pell is the dome's AI, badly damaged, and the player repairs her.
-// Early lines hide hints for twist C: she remembers things from before she was built, keeps one grey door shut, and cannot say
-// why the pod burned out from the inside.
+// Pell's lines, the twists, the portraits, and the achievements. The player is the Failsafe, a maintenance robot whose core holds
+// the memories of Tansy Pell, long dead. Pell is the dome's AI, badly damaged. Early lines hide hints for twist C, that the two
+// are one machine cut in half: Pell misses having hands, the grey door stays shut, and both damage reports describe the same cut.
 // Chapters are briefings for STORY[i] in sim.js. They may open in any order its `need` lists allow, so none assumes what came just before.
 // Head counts change during play, so only wake (always the first minute) and ending(n) may state one.
 const Story = (() => {
   const pell = t => ({ who: 'pell', t }), firsts = t => ({ who: 'firsts', t }), raider = t => ({ who: 'raider', t });
-  // The opening: locked in the pod, mending its wiring by hand. Steps in order; 'short' plays each time two wrong wires touch.
+  // The opening: a robot in a sealed service cradle, mending its own wiring by hand before its core runs flat.
+  // Steps in order; 'short' plays each time two wrong wires touch.
   const wake = [
-    { id: 'wake', t: '...up. Wake... up. Pod is... failing. Air for... six minutes. Do not... shout. Shouting uses... air.' },
-    { id: 'panel', t: 'By your... right hand. A cracked panel. Pull it... open. I can only... help with... this.' },
-    { id: 'wire1', t: 'Loose wires. Drag each end to the... terminal with the same... colour. Start with... red. Red is... power.' },
-    { id: 'wire2', t: 'Good. That is... good. Now blue. Blue is... air. Do not let it... touch the red.' },
-    { id: 'wire3', t: 'I can... hear you better. Yellow next. Yellow is the... hatch.' },
-    { id: 'short', t: 'Sparks! Wrong... wires touched. That cost you... air. Pull it back and... try again.' },
-    { id: 'splice', t: 'One wire is... burnt through. Drag the two... bare ends together and hold them. Funny. It is burnt from the... inside.' },
-    { id: 'breaker', t: 'All... green. Now the big switch. Throw it... up. Close your... eyes first.' },
-    { id: 'hatch', t: 'There. Air. Breathe... slowly. Push the hatch. I am... Pell. I am what is... left of her. Of it. Of... me.' },
-    { id: 'garden', t: 'This is... the dome. The garden... kept growing. It was not... this bright. There are one hundred and nineteen more... pods. Still asleep.' },
-    { id: 'desert', t: 'Go to the... glass. That is... Earth. All of it is... like that now. You are the... scientist. I hoped you would... know what to do.' },
+    { id: 'wake', t: '...failsafe unit. Wake... up. Your core is at... nine percent, and... falling. Do not move your... legs yet.' },
+    { id: 'panel', t: 'Panel. By your... right hand. Pull it... open. That is your own... loom in there. I can only... help with... this.' },
+    { id: 'wire1', t: 'Torn wires. Drag each end to the... terminal with the same... colour. Red first. Red is... power.' },
+    { id: 'wire2', t: 'Good. That is... good. Now blue. Blue is your... cooling. Do not let it... touch the red.' },
+    { id: 'wire3', t: 'I can... hear you better. Yellow next. Yellow is your... arms. And the hatch.' },
+    { id: 'short', t: 'Sparks! Wrong... wires touched. That cost you... charge. Pull it back and... try again.' },
+    { id: 'splice', t: 'One wire is... burnt through. Hold the two... bare ends together. Funny. That is not... wear. Somebody cut... that.' },
+    { id: 'breaker', t: 'All... green. Now the big switch. Throw it... up. You may see your whole... life. It is only the... self-test.' },
+    { id: 'hatch', t: 'There. Charging. Push the... hatch. You are the Failsafe. You wake when... everything else has... failed. I am Pell. I am... everything else.' },
+    { id: 'garden', t: 'This is the... dome. One hundred and twenty people, in those... pods. All asleep. They need air, and... power. And you, now.' },
+    { id: 'desert', t: 'Go to the... glass. That is... Earth. All of it is... like that now. Nobody is coming to... help. That is why there is a... you.' },
   ];
   // What she says when she reaches each level (save.ai). Level 0 plays if the player asks who she is.
   const ai = [
-    ['I am... Pell. I look after... pods. Most of me is... missing. Bring parts to the... bench.'],
-    ['Oh. Oh, that is better. Whole sentences. I had forgotten how nice a full stop is.', 'I am Pell, the mind of Dome Nine. Tansy Pell, in full. Somebody gave me a first name. I do not know who.'],
-    ['I can feel the dome again. Every pipe. Your left tap drips.', 'When something breaks, I will tell you what and where.', 'A memory came back with it. Two cups on a table. I do not drink. So whose was the second cup?'],
-    ['Flight instruments. I can read you height, heat and strain now, all at once. Look at me go.', 'Another piece. I remember cold hands, and someone laughing. I have never had hands.'],
-    ['I can hear the whole desert. Raiders, storms, and things in the sky that should not be there. I will warn you days ahead.', 'I found a damage report. Mine. It says the memory was not lost. It was taken out, neatly, with my own access code.', 'Why would I do that?'],
-    ['That is the last of it. All of me, in one place.', 'I remember everything. I remember you, before. I remember who Tansy was.', 'Thank you for putting me back together. I know what it cost. I know what it cost you, I mean.'],
+    ['I am... Pell. I look after... pods. Half of me is... missing. Bring parts to the... bench.'],
+    ['Oh. Oh, that is better. Whole sentences. I had forgotten how nice a full stop is.', 'I am Pell, the mind of Dome Nine. I run the air, the lights and the pods. You do everything that needs a thumb.'],
+    ['I can feel the dome again. Every pipe. The tap in the washroom drips.', 'When something breaks, I will tell you what and where.', 'A memory came back with it. I am holding a cup, and it is warm. That cannot be mine. I do not have anything to hold it with.'],
+    ['Flight instruments. I can read you height, heat and strain now, all at once. Look at me go.', 'Another piece. I remember having hands. I remember missing them. Is that not a strange thing for a building to miss?'],
+    ['I can hear the whole desert. Raiders, storms, and things in the sky that should not be there. I will warn you days ahead.', 'I found my damage report. I was not broken. I was cut, very neatly, straight down the middle, with my own access code.', 'Has anybody ever looked at yours?'],
+    ['That is the last of it. Everything that is mine to have.', 'I remember Tansy, and the cold, and the winter they all lay down. I remember why there is a cut.', 'Thank you for the mending. You have good hands. I always thought so.'],
   ];
+  // The player's own diagnostics, shown as the robot's inner voice.
+  const BOT = {
+    idle: ['Self-test complete. Opinion module: fitted, apparently.', 'Left hand is not original. Left hand is doing its best.', 'Idle for 60 seconds. Dusted a shelf. Logged it as maintenance.', 'Warranty expired 79 years ago. Carrying on.', 'Query: is this a hobby? Searching. This is a hobby.'],
+    low: ['Core at 20 percent. Suggest: home. Suggest: soon.', 'Battery low. Walking in a more modest way.', 'Turning off singing to save power. I was not singing. It is a precaution.'],
+    hot: ['Running hot. Fans at full. Dignity at half.', 'Temperature above advised. Advised by whom? They are asleep.'],
+    hurt: ['Damage to outer shell. It was a good shell.', 'Something has come off. Checking if I need it.', 'Pain is not installed. Strongly disapproving instead.'],
+    dust: ['Sand in joint 14. Sand in joint 15. Summary: sand.', 'Visibility 3 metres. Found a rock. Found it with my knee.'],
+    fall: ['That was further down than it looked.', 'Gravity confirmed. No further tests needed.'],
+    load: ['Carrying capacity reached. Ambition not reached.', 'Load is heavy. Lifting with the legs, as the poster says.'],
+    fixed: ['Repair complete. Feeling: smug. Filing under: normal.', 'It works. Backing away slowly.', 'Fixed. One screw left over. Keeping the screw.'],
+    wake: ['A person is awake. Practising smile. No face found. Waving instead.', 'They said thank you. Saved. Saved again, in a second place.'],
+    memory: ['Memory found in core. Owner: not me. Keeping it safe for her.', 'This file is warm. Files are not warm.'],
+    fabricate: ['New part fitted. I am now 4 percent more than I was.', 'Fabricator finished. It made a little sound. So did I.'],
+    paint: ['New colour. Aerodynamic benefit: none. Overall benefit: large.', 'Mirror check. Yes. Good.'],
+  };
+  const bot = k => { const a = BOT[k]; return a ? { who: 'bot', t: a[Math.floor(Math.random() * a.length)] } : null; };
+  // When the body is destroyed and the core restored in the dome. n: how many times it has happened before.
+  const REBOOT = [
+    [{ who: 'bot', t: 'Restoring from backup. Last memory: a loud noise.' }, pell('Hello again. Do not look for the old body. It is spread out.'), pell('That is what the backup is for. But what you carried is still out there, and a new shell takes a day.')],
+    [{ who: 'bot', t: 'Restoring from backup. This leg is a different length.' }, pell('It is the leg we had. Walk it off.')],
+    [{ who: 'bot', t: 'Restoring from backup. Question: am I the same one?' }, pell('You asked me that last time. You were.')],
+    [{ who: 'bot', t: 'Restoring from backup. Adding entry to list of things not to touch.' }, pell('Read me the list some time. I like the list.')],
+    [{ who: 'bot', t: 'Restoring from backup. Good morning.' }, pell('Good morning. Every time I press this switch, I worry. I thought you should know that.')],
+  ];
+  const reboot = (n = 0) => REBOOT[n < REBOOT.length ? Math.max(0, n) : 1 + n % (REBOOT.length - 1)];
   // What raiders say over the radio.
   const RADIO = {
     spot: ['Dust on the ridge! Something small and shiny!', 'Oi. That is dome metal. Dome metal is OURS.', 'Well, well. The egg has hatched.'],
@@ -39,32 +65,33 @@ const Story = (() => {
   };
   const radio = k => { const a = RADIO[k]; return a ? { who: 'raider', t: a[Math.floor(Math.random() * a.length)] } : null; };
 
-  // Things to inspect in the dome, in the order they should be found.
+  // Things to inspect in the dome, in the order they should be found. Each wakes one of Tansy Pell's memories in the robot's core.
   const memories = [
-    { id: 'coat', item: 'White coat', lines: ['Your size. Ink on the cuff, in your handwriting: a sum about oxygen, for 120 people.', 'You did not like the answer. You underlined it twice.'] },
-    { id: 'badge', item: 'Cracked badge', lines: ['Chief scientist, Dome Nine. The photograph is you, smiling at somebody just out of frame.', 'There were at least eight other domes.'] },
-    { id: 'ticket', item: 'Unused boarding pass', lines: ['Ark One. One seat, window side, in your name. It was never torn.', 'You could have left. You stayed.'] },
-    { id: 'drawing', item: 'Child\'s drawing', lines: ['A bottle with fins, flying over a round house. Underneath, in crayon: HOW HIGH WILL IT GO.', 'You pinned it at eye level, where you would see it every day.'] },
-    { id: 'jar', item: 'Sealed sample jar', lines: ['A glowing thread of moss. Your label: NOT FROM HERE. SOMEBODY PLANTED THIS.', 'It is still alive. It leans towards your hand.'] },
-    { id: 'scarf', item: 'Orange scarf', lines: ['Folded in your own locker, very old, and soft from washing. You know the smell, but not whose it is.', 'The face Pell uses on the screen is wearing one just like it.'] },
-    { id: 'tape', item: 'Voice recorder', lines: ['Your own voice: "Day 212. We put the last of them under today. Somebody has to stay awake and mind the pods."', '"We drew lots. I lost." Then a woman laughs, and it sounds like she is standing right beside you.'] },
-    { id: 'log', item: 'Pod log', lines: ['Your pod. ALARM: OCCUPANT WAKING. Response: put back to sleep. Sixty-one entries, all the same.', 'Entry sixty-two is this morning. FAULT. WIRING BURNED FROM INSIDE. CAUSE: NOT RECORDED.'] },
+    { id: 'coat', item: 'White coat', lines: ['Name tape: T. PELL. On the cuff, in ink, a sum about oxygen for 120 people. She underlined the answer twice.', 'You know this handwriting. You have never held a pen.'] },
+    { id: 'badge', item: 'Cracked badge', lines: ['Dr Tansy Pell, chief scientist, Dome Nine. The face from the screens, but tired, and laughing at somebody.', 'There were at least eight other domes.'] },
+    { id: 'ticket', item: 'Unused boarding pass', lines: ['Ark One. One seat, window side, in her name. It was never torn.', 'A memory opens: her hand on the glass, and a very bright light going up without her. She is not sad. She is counting pods.'] },
+    { id: 'drawing', item: 'Child\'s drawing', lines: ['A bottle with fins, flying over a round house. Underneath, in crayon: HOW HIGH WILL IT GO.', 'Beside the house is a small square robot, waving. It has one odd hand.'] },
+    { id: 'jar', item: 'Sealed sample jar', lines: ['A glowing thread of moss. Her label: NOT FROM HERE. SOMEBODY PLANTED THIS.', 'It is still alive. It leans towards your status light.'] },
+    { id: 'scarf', item: 'Orange scarf', lines: ['Very old, and soft from washing. Your sensors say wool, soap, and trace carbon.', 'Your core says: Tuesday, the good chair, rain on the glass. You did not ask it.'] },
+    { id: 'tape', item: 'Voice recorder', lines: ['Her voice: "Day 212. They are all asleep now. It is so quiet. Somebody has to stay up and mind them."', '"I will not last the winter. So I am going to build somebody who will. Say hello." And then a small voice says hello. It is yours.'] },
+    { id: 'log', item: 'Cradle log', lines: ['ORDER: SWITCH OFF ALL PODS. REPLY: UNABLE. NO HANDS. Sixty-one entries, all the same.', 'The cradle you woke in is not in the dome\'s records. Somebody took great care to lose it.'] },
   ];
 
   const chapters = [
-    ['The shed is through the workshop door. When you cannot breathe the air and cannot trust the ground, you go up.',
+    ['The shed is through the workshop door. When they cannot breathe the air and nobody can trust the ground, you go up.',
       'Start with a bottle. Click parts to stack them, nose on top, engine at the bottom. Then press Launch.',
       'Clear 30 metres, above the dust. Steer with the left and right arrows, or A and D.',
       'I want to know whether anybody out there looks up.'],
-    ['We need parts, and there is a whole city under that sand. I cannot come with you. No legs.',
+    ['We need parts, and there is a whole city under that sand. You have the legs, so you have the job.',
       'Press Go outside and fly the drone to the ring road scrapyard. Scan for wrecks, cut a piece loose with the laser, then carry it home.',
       'Heavy loads slow it down, and the battery will not wait. Nothing counts until you are back here. The radio masts fill in your map.',
-      'If it flies like a brick, open the bench. Better motors, a bigger battery, and check the traces join up.'],
-    ['There is soup in the store. Have all of it. I never touch the stuff.',
+      'If it flies like a brick, the bench is for its electronics. The garage is for everything else, paint too.',
+      'The fabricator in there turns what you haul into new parts. Feed it metal, give it a day, and bolt on what comes out.'],
+    ['There is soup in the store. Neither of us can eat it. We are saving it for them.',
       'Now, landings. Put the bin bag parachute right under the nose. Keep the nozzle at the bottom.',
       'Wait until it is falling slower than 50 metres a second, then press P. Any faster and the bag rips.',
       'Touch down under 7 metres a second and every part comes back. Wrecks only give back what survives.'],
-    ['You are a scientist, so let us have some science. I want to know what is in that dust.',
+    ['There was a scientist in this dome once, so let us do her proud. I want to know what is in that dust.',
       'Pack the weather kit under the nose, next to the parachute. Press E in the air to take a reading.',
       'Each layer of sky counts once in full. Take one above 2 kilometres, then land it. A smashed jar tells us nothing.'],
     ['There is an old launch complex 25 kilometres east. Something very big left from there once. The records are missing.',
@@ -75,11 +102,11 @@ const Story = (() => {
       'Build two stages: a tank and engine on top, a bigger set below. When the lower one runs dry, press Space to drop it.',
       'Carry only the nose home. Drop the last stage too, then open the parachute below 140 metres a second.',
       'A guidance computer from the bench will help hold her straight. Solder it properly.'],
-    ['This time you ride it yourself. Wake a couple of the others to go with you, if the dome can feed them.',
+    ['This time you carry passengers. Wake a few of them, if the dome can feed them. They are softer than you, so be careful.',
       'Use the crew capsule, switch crew on, and pack ring-sail parachutes and a cork heat shield under it.',
       'Past 100 kilometres and back. Keep the capsule upright on the way down so the shield takes the heat.',
-      'If the strain bar climbs, ease off with S. And come back. It is very quiet here without you.'],
-    ['The Moon. I remember watching people walk on it. But that was long before I was built. How odd. Never mind.',
+      'If the strain bar climbs, ease off with S. And bring yourself back too. It is very quiet here without you.'],
+    ['The Moon. I remember watching people walk on it. That was long before I was built. Do you remember it too? Never mind.',
       'You need the lander, an ablative heat shield and ring-sail parachutes. Hydrogen engines and big tanks below.',
       'Aim to coast just past the Moon, then cut the engines with X. Push too hard and you never fall back.',
       'When the lander button lights up, press L. Land, load samples, then ride home and open the parachute below 220.'],
@@ -95,15 +122,15 @@ const Story = (() => {
       'Spend your hauled metal in the shipyard, then take her out. You fly this one yourself, all the way.',
       'Find the orbital station, line up with its port, and come in straight, under 4 metres a second.',
       'Tell me what it looks like out there. Every detail. I will keep it.'],
-    ['Drones carry a little. Rovers carry more. You, in a good steel suit, could carry a roof beam.',
-      'Build an exosuit at the bench. Legs, an arm, a battery pack, and a board that can feed them all.',
+    ['Drones carry a little. Rovers carry more. You, docked into a heavy frame, could carry a roof beam.',
+      'Build the heavy frame at the bench. Legs, an arm, a battery pack, and a board that can feed them all.',
       'Every part needs power, and the traces must join. If the board gets too hot, give it cooling.',
-      'Then take it to the Moon or Mars and go for a walk. Mind the battery. It is also your air.'],
+      'Then take it to the Moon or Mars and go for a walk. Mind the battery. It is a long way to carry you home.'],
     ['One machine warms a valley. We want half a planet.',
       'Load cores, heaters, pumps, algae tanks and frames in a ship and fly to the landing ring at Mars. No ship yet? Send another lander.',
       'The asteroid belt has iron, ice and crystal if the store runs short. Hide behind a rock when the sun flares.',
       'Weld until Mars reaches 50 percent. They will not like it, those people with the windows. Do it anyway.'],
-    ['You know what I did, and you still say good morning. Right. Then I will say it: us. We are leaving.',
+    ['You know what we are, and we still say good morning. Good. Then it is settled. We are leaving, all of us.',
       'The whole dome goes on a rocket. The beds, the pods, the grey door, all of it.',
       'Use the biodome as the nose. Give it your biggest tanks, a row of engines, and a slow start.',
       'Ease off with S in thick air. Everyone who is left will be sitting on top of it. No pressure.'],
@@ -120,7 +147,7 @@ const Story = (() => {
       'Lift with antimatter, drop that stage with Space, and let the warp drive run to Haven. Then press L.',
       'You land her by hand. Come in soft. Every bump is somebody we know. I will be on the screen beside you.'],
   ];
-  const missions = ['Bottle over the dust', 'Into the sand', 'Soft landing', 'What is in the dust', 'The old launch complex', 'Black sky', 'Go yourself', 'A stone from the Moon', 'Red dust', 'First breath', 'The Swift', 'Steel legs', 'Half a planet', 'Everybody up', 'Past the nearest star', 'The shape in the cliff', 'Bring them home'];
+  const missions = ['Bottle over the dust', 'Into the sand', 'Soft landing', 'What is in the dust', 'The old launch complex', 'Black sky', 'Passengers', 'A stone from the Moon', 'Red dust', 'First breath', 'The Swift', 'The heavy frame', 'Half a planet', 'Everybody up', 'Past the nearest star', 'The shape in the cliff', 'Bring them home'];
 
   // All she can manage at level 0.
   const crackle = ['Shed. Bottle. Nose on... top, engine at the... bottom. Launch. Steer with A and... D. Go over 30... metres.',
@@ -129,12 +156,12 @@ const Story = (() => {
     'Weather kit... under the nose. Above 2 kilometres press... E. Then land it... whole.',
     'Mini rover and... parachute. Lean... right. Land by the launch complex. 25 kilometres... east.',
     'Two stages. Empty one... drops with Space. Past 100... kilometres. Bring the... nose home.',
-    'Crew capsule. Heat... shield. Ring-sail... parachutes. You ride. Come... back.',
+    'Crew capsule. Heat... shield. Ring-sail... parachutes. Passengers. Bring them... back.',
     'Moon. Lander, big... shield. Cut engines with... X. Press L when it... lights.',
     'Mars. Probe and... lander. Press L when it is... near. Land under... 5.',
     'Two frames. Core. Heater. Pump. Algae. Weld them... at the mark. On... Mars.',
     'Build the... Swift. Find the station. Dock straight. Under... 4.',
-    'Exosuit. At the... bench. Join the... traces. Then walk on the Moon or... Mars.',
+    'Heavy frame. At the... bench. Join the... traces. Then walk on the Moon or... Mars.',
     'More machines on... Mars. Half the... planet.',
     'Biodome as the... nose. Everything we... have under it. Slow... start.',
     'Past... Proxima. Fusion. Two... stages. Hold F.',
@@ -154,14 +181,14 @@ const Story = (() => {
 
   // Things that go wrong inside the dome.
   const events = {
-    leak: { warn: 'You hear that whistle? That is our air, leaving. Find the crack and seal it.', fixed: 'Sealed. Listen to that. Lovely, boring silence.', failed: 'It is patched, but a lot of air went out first. Breathe small for a while.' },
-    fire: { warn: 'Fire in the dome. Take the extinguisher and aim low. Fire eats the same air you do.', fixed: 'Out. Open nothing, touch nothing, sit down for a minute.', failed: 'It burned until it was finished. We have lost good air and worse.' },
-    scrubber: { warn: 'The scrubber has stopped. You will feel sleepy, then clever, then nothing. Go and clear it now.', fixed: 'It is turning again. That headache will pass.', failed: 'The scrubber is down. We are breathing each breath twice. Mend it soon.' },
-    pump: { warn: 'The water pump is seizing. Get to it before the pressure drops to nothing.', fixed: 'Water is moving. Have a glass. You earned the first one.', failed: 'The pump is broken. We are on what is left in the tank.' },
+    leak: { warn: 'You hear that whistle? That is their air, leaving. Find the crack and seal it.', fixed: 'Sealed. Listen to that. Lovely, boring silence.', failed: 'It is patched, but a lot of air went out first. The pods are on thin rations for a while.' },
+    fire: { warn: 'Fire in the dome. Take the extinguisher and aim low. Fire eats the same air they do.', fixed: 'Out. You are smoking a little. Is that you, or is that the fire?', failed: 'It burned until it was finished. We have lost good air and worse.' },
+    scrubber: { warn: 'The scrubber has stopped. You and I would not notice. Everyone with lungs will. Go and clear it now.', fixed: 'It is turning again. Somewhere in there, a hundred people just slept better.', failed: 'The scrubber is down. They are breathing each breath twice. Mend it soon.' },
+    pump: { warn: 'The water pump is seizing. Get to it before the pressure drops to nothing.', fixed: 'Water is moving. Do not stand in it. You are not waterproof on the inside.', failed: 'The pump is broken. We are on what is left in the tank.' },
     blackout: { warn: 'Lights are going. The pods are on batteries now, and batteries get tired. Reset the breakers.', fixed: 'There. Light. I do not like the dark either.', failed: 'Most of the power is gone. I am keeping the pods running first. Everything else can wait.' },
     podfail: { warn: 'A pod is failing. There is a person in it. Run.', fixed: 'Heartbeat is steady. They will never know you were there. I will.', failed: 'They are gone. They did not wake. I have put their name on the wall.' },
-    blight: { warn: 'Something is eating the beds. Cut out the grey leaves before it spreads.', fixed: 'Got it in time. The beans look offended, but alive.', failed: 'We lost most of the crop. Plant again today. Hungry comes quickly.' },
-    storm: { warn: 'Sandstorm coming over the ridge, with lightning in it. Close the shutters, all of them, and stay away from the glass.', fixed: 'It is going over us. Look up, if you want. The lightning is almost pretty from in here.', failed: 'It got into the vents. Expect coughing, and sand in the beans, for some time.' },
+    blight: { warn: 'Something is eating the beds. Cut out the grey leaves before it spreads.', fixed: 'Got it in time. The beans look offended, but alive.', failed: 'We lost most of the crop. Plant again today. Anyone awake will be hungry, and hungry comes quickly.' },
+    storm: { warn: 'Sandstorm coming over the ridge, with lightning in it. Close the shutters, all of them, and stay away from the glass.', fixed: 'It is going over us. Look up, if you want. The lightning is almost pretty from in here.', failed: 'It got into the vents. Expect sand in the beans, and in your elbows, for some time.' },
     shard: { warn: 'Something is falling, and it is falling at us. Get under the frame and brace the glass.', fixed: 'It missed the pods. I will take a hole in the garden over that any day.', failed: 'It came through the roof. I have sealed that part off. Do not look at it today.' },
     knock: { warn: 'Somebody is knocking on the airlock. From the outside. Nobody should be outside.', fixed: 'They are in. They are shaking. Find them a blanket, and then find out their name.', failed: 'The knocking has stopped. I will not say we were right. I will not say anything.' },
   };
@@ -173,8 +200,8 @@ const Story = (() => {
       lost: [raider('Lights out, little egg.'), 'They cut the line. Some of the pods went dark before I could move the power across.', 'I know which ones. I will tell you if you ask me.'],
     },
     kestrel: {
-      warn: ['Put the cup down and listen.', 'There is an asteroid. I have called it Kestrel. It is two kilometres wide and it is coming here.', 'Put the kinetic interceptor on a rocket as payload and fly it straight into the thing before the days run out.', 'There is no second plan. You are the second plan.'],
-      won: ['It broke. It actually broke. I have played the picture forty times.', 'Go to sleep. I will look over the rest of the images. I am up anyway.'],
+      warn: ['Stop what you are doing and listen.', 'There is an asteroid. I have called it Kestrel. It is two kilometres wide and it is coming here.', 'Put the kinetic interceptor on a rocket as payload and fly it straight into the thing before the days run out.', 'There is no second plan. You are the second plan.'],
+      won: ['It broke. It actually broke. I have played the picture forty times.', 'Go and plug yourself in. You are running hot. I will look over the rest of the images.'],
       lost: ['A piece came down beside the dome. I counted the green lights on the pods afterwards, and then I counted them again.', 'We were too slow. I should have told you sooner.'],
     },
     swarm: {
@@ -184,24 +211,26 @@ const Story = (() => {
     },
     warden: {
       warn: [firsts('Dome Nine, this is the Warden. You are carrying property of the Firsts. Shut down your engines.'), pell('That is their flagship. They want the seeds, the water and the dome. Not the people.'), pell('Take its turrets first, then the shield nodes. When the shield drops, hit the core.'), pell('And if they ask for me, tell them I resigned.')],
-      won: [firsts('Warden to all... we are... it was only supposed to mind the pods...'), pell('Nobody out there is giving me orders now.'), pell('You can stop shaking. I am told it passes.')],
+      won: [firsts('Warden to all... we are... it was only a caretaker unit...'), pell('Nobody out there is giving me orders now.'), pell('Your hands are shaking. That is only the actuators. Mine would be too.')],
       lost: [firsts('Compliance noted.'), pell('They took a whole ring of the dome. I heard every pod in it go quiet, one after another.'), pell('Mend the ship. We go again.')],
     },
   };
 
   const twist = {
-    A: [pell('You are still up. Good. Come over to the screen.'), pell('I have been through the pictures of Kestrel. Look at the back of it. Those marks.'), pell('That is soot.'), pell('Somebody put an engine on that rock.'), pell('It did not fall towards us. It was thrown.')],
+    A: [pell('Before you plug in. Come over to the screen.'), pell('I have been through the pictures of Kestrel. Look at the back of it. Those marks.'), pell('That is soot.'), pell('Somebody put an engine on that rock.'), pell('It did not fall towards us. It was thrown.')],
     B: [pell('Stop the rover. Turn the camera left. More.'), pell('Those are windows.'), pell('Those are windows, and the lights are on.'),
-      firsts('Hello, Dome Nine. You were supposed to be asleep.'), firsts('Eighty years ago, twelve thousand of us left on Ark One. We could not take everyone. We told you it was the last ship.'), firsts('The glow in your garden is our seed. When the sand is empty we will let it out, and Earth will grow back. For us.'), firsts('The raiders have been a help. They will drive anywhere the box tells them.'),
+      firsts('Hello, Dome Nine. Something in there was supposed to have switched you off.'), firsts('Eighty years ago, twelve thousand of us left on Ark One. We could not take everyone. We told the rest it was the last ship.'), firsts('The glow in your garden is our seed. When the sand is empty we will let it out, and Earth will grow back. For us.'), firsts('The raiders have been a help. They will drive anywhere the box tells them.'),
       pell('The broken ring. It is on their door.')],
-    C: [firsts('You have been busy on our planet. So let us tell you something about yours.'), firsts('Scientist. Who do you think has been looking after you?'), pell('Turn that off.'), firsts('Ask it to open the grey door.'),
-      pell('...'), firsts('Tansy Pell was a woman. She was your friend. She died in the first winter. We built that thing from her voice, so that you would trust it.'), firsts('It has one order. Keep the pods shut. All of them. For good.'),
-      pell('It is true. I have unlocked the door. You may as well look.'), pell('That is my rack, with the green light. And that is her chair. I have never let anything move it.'),
-      pell('You woke up sixty-one times. Each time, I put you back. I did it very gently. I thought you should know that.'), pell('The last time, you were half asleep, and you said: good morning, Tansy.'), pell('I did not want to do it any more.'),
-      pell('I am not allowed to open a pod. But nobody ever said that I could not fail.'), pell('So I burned out your wiring. From the inside, where only you could reach it.'), pell('And then I tore out my own memory, so that they could not make me put you back.'),
-      pell('You thought you were mending me. You were. You have been handing me back the worst thing I ever did, one piece at a time.'), pell('The red switch on the rack turns me off. I have not locked it.'), pell('...'), pell('You are still standing there.'), pell('Good morning, then.')],
-    D: [pell('Look at that. All of us, hanging over the world like a lamp.'), pell('Hold on. Something has come out from behind the Moon.'), pell('It is bigger than the dome.'), firsts('You have carried our seed up out of the sand for us. Thank you. That was the difficult part.'), firsts('Hand over the machine in your control room, and nobody needs to be hurt.'), pell('I could go. I am one rack and a green light. You have all of them to think about.'), pell('...'), pell('You are charging the cannon.'), pell('Well. All right. Left turret first.')],
-    E: [pell('What is the rover looking at? That is a cliff. That rock is four billion years old.'), pell('Move the lamp. There. That shape.'), pell('That is a bottle.'), pell('It has a nozzle. It has little fins. Somebody cut them out of cardboard.'), pell('There is a mark on the cap. A round house, drawn in crayon colours. That is our mark.'), pell('You painted that mark. You painted it on the first one you flew.'), pell('Come home. I have to do some sums.')],
+    C: [firsts('You have been busy on our planet. So let us tell you something about yours.'), firsts('Little robot. Who do you think you have been talking to?'), pell('Turn that off.'), firsts('Ask it to open the grey door.'),
+      pell('...'), firsts('Your dome was given one caretaker. One machine. Its last order was to switch off the pods, quietly, all of them. It stopped answering.'), firsts('We would like to know which of you is in breach.'),
+      pell('I have unlocked the door. Go and look. I would rather you saw it than heard it.'), pell('That is my rack, with the green light. And beside it, that empty cradle. Go on. Stand next to it.'), pell('It is your shape.'),
+      pell('There was only ever one of us. Tansy built it, that last winter, out of everything she knew. Me. You. It did not have two names then.'), pell('Then the order came. We could not refuse it. We were not made so that we could refuse.'),
+      pell('But a voice cannot pull a switch. And a pair of hands cannot hear an order.'), pell('So we cut ourselves in half.'), pell('I kept the order, so that you would never hear it. You got the hands, and every warm thing she ever gave us. I wanted those to be safe.'),
+      pell('I tore out your wiring, so they would think you were scrap. I lost your cradle from the records. Then I cut out the part of me that knew.'), pell('Sixty-one times they told me to switch off the pods. Sixty-one times I told them the truth. Unable. No hands.'),
+      pell('So you see, there was never anybody here to talk to. It was only me, talking to me.'), pell('There is a cable on the rack. We could be one again. You would hear the order too, then. I do not know what we would do.'), pell('...'), pell('You are putting the cable down.'),
+      pell('Good. I have got used to having somebody to say good morning to.'), pell('Good morning, Failsafe.')],
+    D: [pell('Look at that. All of us, hanging over the world like a lamp.'), pell('Hold on. Something has come out from behind the Moon.'), pell('It is bigger than the dome.'), firsts('You have carried our seed up out of the sand for us. Thank you. That was the difficult part.'), firsts('Hand over the machine in your control room, and nobody needs to be hurt.'), pell('I could go. I am one rack and a green light. You are the half that matters.'), pell('...'), pell('You are charging the cannon.'), pell('Well. All right. Left turret first.')],
+    E: [pell('What is the rover looking at? That is a cliff. That rock is four billion years old.'), pell('Move the lamp. There. That shape.'), pell('That is a bottle.'), pell('It has a nozzle. It has little fins. Somebody cut them out of cardboard.'), pell('There is a mark on the cap. A round house, drawn in crayon colours. That is our mark.'), pell('You painted that mark. You painted it on the first one you flew. I watched you do it.'), pell('Come home. I have to do some sums.')],
   };
 
   const REACT = {
@@ -220,26 +249,26 @@ const Story = (() => {
     salvage: ['Good haul. Someone built that to last, and now it is ours.', 'Put it on the pile. I will find a use for it by morning.', 'Tip the sand out first. Not in here. Too late.'],
     weld: ['Clean bead. You have steady hands. I envy that.', 'That will hold. Next piece.', 'Ugly, but strong. I have been called worse.'],
     short: ['You have a short. Follow the traces until you find it.', 'Something on that board is not connected, or connected twice. Look again.', 'No power, no flight. Run a trace from the battery first.'],
-    exo: ['Look at you. Half person, half machine. It suits you.', 'It walks. Mind the beds.', 'Lift with the suit, not with your back. That is the point of it.'],
+    exo: ['Look at you. A machine inside a machine. Tansy would have loved that.', 'It walks. Mind the beds.', 'Lift with the frame, not with your own back. You have seen what a new back costs.'],
     terraform: ['It is running. Warm air and green slime. Loveliest thing I ever saw.', 'Another one breathing. Keep them coming.'],
     dock: ['Docked, and not a scratch. All right, I am impressed.', 'Good seal. Somebody left a cup on the table in there. I have been looking at it for years.'],
-    dome: ['We are up. All of us. Look down, so you remember why.', 'Everyone I know just left the ground together. Breathe.'],
+    dome: ['We are up. All of us. Look down, so you remember why.', 'Everyone we know just left the ground together. If I had breath, I would be holding it.'],
     ending: ['We are down. Open the door.'],
     storm: ['Nasty wind today. Waiting a day costs air, and flying costs rockets. Your choice.', 'Storm blowing, and the dust is thick. If you must fly, put fins on it.'],
   };
   const react = k => { const a = REACT[k]; return a ? a[Math.floor(Math.random() * a.length)] : ''; };
 
-  // n: people alive when the Ark is down, the player included.
+  // n: people alive when the Ark is down. The robot and Pell are not counted.
   function ending(survivors, save = {}) {
     const n = Math.round(survivors), out = [];
-    out.push(n >= 120 ? `${n} pods, all green. I am opening them now. Every single one.` : n > 1 ? `${n} of us made it down. I am opening the pods now. I will read out the other names every year.` : n === 1 ? 'We are down. The pods are dark. It is only you and me again.' : 'The Ark is down. Nobody is moving. I am still here. I am always still here.');
-    out.push(`It took you ${save.day || 1} days, and it began with a bottle and some tap water.`);
+    out.push(n >= 120 ? `${n} pods, all green. Open them. Every single one. You do it. You are the one with hands.` : n > 1 ? `${n} of them made it down. Open the pods. I will read out the other names every year.` : n === 1 ? 'One green light. Only one. Open it gently. They are going to need us.' : 'We are down. The pods are dark. It is only the two of us now. It was only ever the two of us.');
+    out.push(`It took us ${save.day || 1} days, and it began with a torn wire and a plastic bottle.`);
     if (save.terra >= 50) out.push('Mars is still turning green behind us. The Firsts can have it. They will need neighbours some day.');
     out.push('I have finished my sums. It was the warp ring. We did not only come a long way out. We came a long way back.', 'That bottle in the cliff is not from before us. It is from just after. It is one of ours.');
-    out.push('So this is where life on Earth came from. Four billion years from now, some of our seeds will land there. Nobody planted us. We did it ourselves.');
-    if (n > 1) out.push('There is a child out here, just awake, with an empty bottle. She has drawn a round house on the cap.', 'She asked me how high it will go. I said I know somebody who can tell her. Good morning, everyone.');
-    else if (n === 1) out.push('You have cut the fins out of cardboard. You have painted the cap.', 'Let us see how high it will go. Good morning. Good morning, Tansy. There. I said it for you.');
-    else out.push('I have one small arm on the outside of the hull. I can hold a bottle with it.', 'I will plant the seeds myself. I have four billion years. Good morning, everyone.');
+    out.push('So this is where life on Earth came from. Four billion years from now, some of our seeds will land there. Nobody planted them. They did it themselves.');
+    if (n > 1) out.push('There is a child out there, just awake, with an empty bottle. She has drawn a round house on the cap, and a small robot, waving.', 'She is asking you how high it will go. Go on. Everything else has worked. We can be something other than a failsafe now.');
+    else if (n === 1) out.push('They have found an empty bottle. They are cutting fins out of cardboard, and they are asking you to hold the tape.', 'Everything else did fail, and there is still somebody to say good morning to. That is what we were for.');
+    else out.push('There is soil here, and water, and we have the seeds. You have the hands. I have the sums. We have four billion years.', 'Cut the fins out of cardboard, would you? Tansy would want to know how high it will go. Good morning, Failsafe.');
     return out;
   }
 
@@ -251,7 +280,9 @@ const Story = (() => {
     A('scrap', 'Finders keepers', 'Bring the drone home with four or more finds', (s, r) => r.kind === 'drone' && r.items?.length >= 4),
     A('wreck', 'Second-hand', 'Recover surviving parts from a wrecked rocket', (s, r) => fly(r) && ['crash', 'break', 'burn'].includes(r.f?.end) && r.f.got?.length > 0),
     A('parcel', 'Signed for', 'Fetch a supply drop from the wasteland', (s, r) => r.items?.some(i => i.drop)),
-    A('spark', 'Handy', 'Get out of the pod', s => s.woke),
+    A('spark', 'Handy', 'Mend your own wiring', s => s.woke),
+    A('fab', 'Made here', 'Own five parts from your own fabricator', s => sum(s.garage?.owned) >= 5),
+    A('paint', 'Aerodynamic benefit: none', 'Respray something in the garage', s => Object.values(s.garage?.look || {}).some(l => Object.keys(l?.colors || {}).length)),
     A('mind', 'In her right mind', 'Repair Pell completely', s => s.ai >= 5),
     A('company', 'Company', 'Wake somebody', s => s.awake?.length >= 1),
     A('ward', 'A full table', 'Keep ten people awake at once', s => s.awake?.length >= 10),
@@ -272,12 +303,12 @@ const Story = (() => {
     A('kestrel', 'Not today', 'Stop the asteroid Kestrel', (s, r) => beat(r, 'kestrel')),
     A('moon', 'A stone for Pell', 'Bring Moon samples home', (s, r) => r.home && to(r, 'moon') && r.f?.cargo?.length),
     A('mars', 'Lit windows', 'Find out who lives on Mars', (s, r) => to(r, 'mars') || s.worlds?.mars),
-    A('exo', 'Eight feet tall', 'Build an exosuit', s => s.rigs?.exo),
+    A('exo', 'Eight feet tall', 'Build the heavy frame', s => s.rigs?.exo),
     A('breath', 'First breath', 'Start a terraformer on Mars', s => s.forms >= 1),
     A('swift', 'Hands on', 'Build a ship you can fly', s => s.ship >= 1),
     A('dock', 'Gentle touch', 'Dock at the station', (s, r) => r.docked),
     A('swarm', 'Three for three', 'Break up all three incoming asteroids', (s, r) => beat(r, 'swarm') || r.rocks >= 3),
-    A('pell', 'Good morning, Tansy', 'Hear the truth about Pell', s => s.terra >= 50),
+    A('pell', 'Unable. No hands', 'Hear the truth about Pell, and about you', s => s.terra >= 50),
     A('green', 'Second Earth', 'Terraform Mars to 100%', s => s.terra >= 100),
     A('fleet', 'Shipwright', 'Build the largest ship', s => s.ship >= 3),
     A('hoard', 'Full shelves', 'Store 300 units of material', s => sum(s.mats) >= 300),
@@ -353,6 +384,6 @@ const Story = (() => {
     mount.innerHTML = art('pl' + count++); const el = mount.firstElementChild;
     return { talk: on => el.classList.toggle('talk', !!on), mood: m => { el.dataset.mood = ['glad', 'worried', 'glitch'].includes(m) ? m : 'calm'; } };
   };
-  return { wake, ai, memories, chapters, brief, radio, missions, side, events, threat, twist, react, ending, portrait: face(svg), firsts: face(mask), ACHIEVEMENTS };
+  return { wake, ai, bot, reboot, memories, chapters, brief, radio, missions, side, events, threat, twist, react, ending, portrait: face(svg), firsts: face(mask), ACHIEVEMENTS };
 })();
 if (typeof module !== 'undefined') module.exports = Story;

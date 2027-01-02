@@ -136,9 +136,9 @@ const plain = l => typeof l === 'string' ? { who: 'pell', t: l } : l;
 function talk(ls, mood, then) { lines = (ls || []).map(l => ({ mood, ...plain(l) })); afterTalk = then; lines.length ? nextLine() : then?.(); }
 function nextLine() {
   line = lines.shift(); if (!line) { $('talk').hidden = true; face?.talk(false); const f = afterTalk; afterTalk = null; return f?.(); }
-  const k = line.who === 'firsts' ? 'firsts' : 'pell', mute = line.who === 'dome' || line.who === 'raider';
+  const k = line.who === 'firsts' ? 'firsts' : 'pell', mute = line.who === 'dome' || line.who === 'raider' || line.who === 'bot';
   if (k !== faceKind) { $('face').innerHTML = ''; face = k === 'firsts' ? Story.firsts($('face')) : Story.portrait($('face')); faceKind = k; }
-  face.mood?.(line.mood || 'calm'); face.talk?.(true); $('who').textContent = { firsts: 'Speaker of the Firsts', dome: 'The dome', raider: 'Raider radio' }[line.who] || 'Tansy Pell'; $('face').style.visibility = mute ? 'hidden' : '';
+  face.mood?.(line.mood || 'calm'); face.talk?.(true); $('who').textContent = { firsts: 'Speaker of the Firsts', dome: 'The dome', raider: 'Raider radio', bot: 'You' }[line.who] || 'Your memory'; $('face').style.visibility = mute ? 'hidden' : '';
   typed = calm ? 1e4 : 0; $('said').textContent = calm ? line.t : ''; $('talk').hidden = false; $('more').focus();
 }
 $('more').onclick = () => { Snd.unlock(); if (typed < line.t.length) { typed = 1e4; $('said').textContent = line.t; face.talk?.(false); } else nextLine(); };
@@ -152,8 +152,8 @@ function board(back) {
    <h3>Side jobs outside</h3>${save.jobs.map(j => `<p><b>${Story.side[j.kind].name}</b>, ${fmtCash(j.pay)}. ${Story.side[j.kind].brief}</p>`).join('') || '<p>Nothing on the radio today.</p>'}<p>${save.done.length} of ${STORY.length} missions done.</p>${CLOSE}`, d => { if (STORY[d]) { save.track = +d; store(); draw(); return talk(Story.brief(+d, save), 'calm', back); } back?.(); });
 }
 $('board').onclick = () => { Snd.click(); board(); }; $('aim').onclick = () => { Snd.click(); board(); };
-// Upgrading the dome's AI
-function aiBox(back) { const n = AI[save.ai + 1], why = aiProblem(save); box(`<h2>Pell, ${AI[save.ai].name.toLowerCase()}</h2><p>${AI[save.ai].gives}.</p>${n ? `<h3>Next: ${n.name}</h3><p>${n.gives}. Costs ${fmtCash(n.cash)}, ${Object.entries(n.mats).map(([k, v]) => `${v} ${k}`).join(', ')}.</p>${why ? `<p>${why}</p>` : ''}<button class="go" data-do="up" ${why ? 'disabled' : ''}>Repair her</button>` : ''}${CLOSE}`, d => { if (d === 'up' && upgradeAI(save)) { Snd.craft(); store(); return talk(Story.ai[save.ai], 'glad', back); } back?.(); }); }
+// Your core: repairing memory, and installing programs from the shards you find
+function aiBox(back) { const n = AI[save.ai + 1], why = aiProblem(save); box(`<h2>Your core</h2><p>Memory: ${AI[save.ai].name.toLowerCase()}. Memory shards: ${save.shards}.</p>${n ? `<h3>Next: ${n.name}</h3><p>${n.gives}. Costs ${fmtCash(n.cash)}, ${Object.entries(n.mats).map(([k, v]) => `${v} ${k}`).join(', ')}.</p>${why ? `<p>${why}</p>` : ''}<button class="go" data-do="up" ${why ? 'disabled' : ''}>Repair memory</button>` : ''}<h3>Programs</h3>${PROGRAMS.map(p => { const w = programProblem(save, p.id); return `<button class="pick" data-do="${p.id}" ${w ? 'disabled' : ''} aria-pressed="${save.programs.includes(p.id)}"><b>${p.name}</b><small>${p.gives}. ${w || `Install for ${p.shards} shard${p.shards > 1 ? 's' : ''}`}</small></button>`; }).join('')}${CLOSE}`, d => { if (install(save, d)) { Snd.data(); store(); const l = Story.program?.[d]; return l ? talk(l, 'calm', () => aiBox(back)) : aiBox(back); } if (d === 'up' && upgradeAI(save)) { Snd.craft(); store(); return talk(Story.ai[save.ai], 'glad', back); } back?.(); }); }
 $('log').onclick = () => { const got = Story.ACHIEVEMENTS.filter(a => save.ach.includes(a.id)); box(`<h2>Logbook</h2><p>${got.length} of ${Story.ACHIEVEMENTS.length} achievements. Mars is ${Math.round(save.terra)}% terraformed${save.forms ? ` with ${save.forms} terraformer${save.forms > 1 ? 's' : ''} running` : ''}.</p><p>Stores: ${Object.entries(save.mats).filter(m => m[1]).map(m => `${m[1]} ${m[0]}`).join(', ') || 'nothing yet'}.</p>${Object.values(save.mats).some(Boolean) ? '<button data-do="sell">Sell some materials</button>' : ''}<div class="cards">${Story.ACHIEVEMENTS.map(a => `<div class="won" ${save.ach.includes(a.id) ? '' : 'style="opacity:.45"'}><b>${esc(a.name)}</b><small>${save.ach.includes(a.id) ? esc(a.text) : 'Not yet'}</small></div>`).join('')}</div>${CLOSE}<button data-do="reset">Start the story again</button>`, d => {
   if (d === 'sell') sell(); if (d === 'reset') box(`<h2>Start again?</h2><p>This clears your cash, parts, rigs and story progress.</p><button data-do="yes">Yes, start again</button><button class="go" data-do="close">Keep my game</button>`, k => { if (k === 'yes') restart(); }); }); };
 function sell() { box(`<h2>Sell materials</h2>${Object.keys(save.mats).filter(k => save.mats[k]).map(k => `<button data-do="${k}">10 ${k} (${save.mats[k]} held), ${fmtCash(MATS[k] * Math.min(10, save.mats[k]))}</button>`).join('')}${CLOSE}`, k => { if (!MATS[k]) return draw(); const n = Math.min(10, save.mats[k]); save.mats[k] -= n; save.cash += n * MATS[k]; Snd.buy(); store(); draw(); if (Object.values(save.mats).some(Boolean)) sell(); }); }
@@ -178,6 +178,7 @@ function report(r, title, cause) {
     <button class="go" data-do="close">Continue</button>`, () => {
     const say = []; const push = (l, mood) => (l || []).forEach(x => say.push({ mood, ...plain(x) })), react = k => { const t = Story.react(k); if (t) push([t], 'worried'); };
     if (r.dead) react('crewlost'); else if (['break', 'burn', 'crash'].includes(r.f?.end)) react(r.f.end); else if (r.f?.chute === 'ripped') react('rip'); else if (r.kind === 'drone' && r.lost) react('drone-lost');
+    if (r.rebooted) push(Story.reboot(save.reboots), 'worried');
     if (r.starved) react('starve');
     if (th.won) push(Story.threat[th.won.id]?.won, 'glad'); if (th.lost) { push(Story.threat[th.lost.id]?.lost, 'worried'); push([{ who: 'dome', t: `${th.toll} people were lost.` }]); }
     for (const k of th.twists) push(Story.twist[k], k === 'C' ? 'glitch' : 'worried');
@@ -221,15 +222,17 @@ function startSub(M, opts, done, music) { $('build').hidden = true; $('hud').hid
 // Out through the airlock into the wasteland, in any rig that works.
 const MARK = { 1: 'scrap', 4: 'complex' };
 function outside(back) {
-  const all = ['drone', 'rover', 'exo'].filter(t => save.rigs[t]).map(t => rigOf(t)), names = { drone: 'Drone', rover: 'Buggy', exo: 'Exosuit' }, storm = Math.abs(save.wind) > 8;
+  const all = ['drone', 'rover', 'exo'].filter(t => save.rigs[t]).map(t => rigOf(t)), names = { drone: 'Drone', rover: 'Buggy', exo: 'Heavy frame' }, storm = Math.abs(save.wind) > 8;
   box(`<h2>Go outside</h2><p>${storm ? 'A sandstorm is blowing. ' : ''}One trip takes a day. What you bring home is yours.</p>${all.map(r => `<button class="pick" data-do="${r.type}" ${r.ok ? '' : 'disabled'}><b>${names[r.type]}</b><small>${r.ok ? `Carries ${Math.round(r.lift)}, runs ${Math.round(r.battery)} s, armour ${Math.round(r.armour)}${r.weapon ? `, weapon ${Math.round(r.weapon)}` : ''}` : `Will not start. ${esc(r.faults[0] || '')}`}</small></button>`).join('')}${save.drop ? `<p>Your ${P[save.drop].name.toLowerCase()} is lying out there.</p><button data-do="cancel">Give up on the crate for half your money</button>` : ''}${CLOSE}`, d => {
     if (d === 'cancel') { cancelDrop(save); store(); draw(); return outside(back); }
     const rig = all.find(r => r.type === d); if (!rig) return back?.();
     if (has(save, 'guard')) { rig.weapon *= 1.3; rig.armour *= 1.3; }
+    if (knows(save, 'defence')) rig.weapon *= 1.25; if (knows(save, 'armour')) rig.armour *= 1.25; if (knows(save, 'power')) rig.battery *= 1.2;
     const rigs = Object.fromEntries(all.filter(r => r.ok).map(r => [r.type, r]));
     startSub(Field, { save, world: 'earth', spawn: 'home', site: { id: 'earth' }, rig, rigs, wind: save.wind, level: save.rigs.drone.level || 1, raiders: save.threat?.id === 'raiders' ? 4 : save.ch > 4 ? 2 : 0, drop: save.drop ? { id: save.drop, name: P[save.drop].name } : null, domeUp: save.domeUp, seen: save.seen, jobs: save.jobs, track: MARK[save.track] || null, launchReady: !missionProblem(save), ai: save.ai }, res => {
       lostBits(res.rigType || rig.type, res); const n = Object.values(res.mats || {}).reduce((a, b) => a + b, 0) + (res.items || []).length + (res.jobsDone || []).length;
-      report(settleTrip(save, 'drone', res), res.lost ? 'Left in the sand' : n ? 'Good haul' : 'Empty hands', res.lost ? 'The rig is gone, but you made it back on foot.' : 'Back through the airlock.');
+      if (res.lost && rig.type !== 'drone') save.reboots = (save.reboots || 0) + 1;
+      report({ ...settleTrip(save, 'drone', res), rebooted: res.lost && rig.type !== 'drone' }, res.lost ? 'Left in the sand' : n ? 'Good haul' : 'Empty hands', res.lost ? rig.type === 'drone' ? 'The drone is gone.' : 'Your body is gone. The dome woke you from backup.' : 'Back through the airlock.');
     }, storm || save.threat?.id === 'raiders' ? 'battle' : 'desert');
   });
 }

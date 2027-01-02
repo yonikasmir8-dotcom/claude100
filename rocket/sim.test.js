@@ -46,6 +46,10 @@ assert.equal(S.unlockCount(5, 50, 50), 5); assert.equal(S.unlockCount(5, 51, 50)
 { const s = S.START(); assert.deepEqual(S.openMissions(s), [0, 1]); S.advance(s, { kind: 'drone', items: [1], mats: {} }); assert.deepEqual(s.done, [1]); assert.deepEqual(S.openMissions(s), [0]);
   S.fillJobs(s, rnd); assert.equal(s.jobs.length, 3); const j = s.jobs[0], c = s.cash, r = S.settleTrip(s, 'drone', { items: [], mats: {}, jobsDone: [j.id], people: 2 }, calm); assert(s.cash >= c + j.pay); assert.equal(s.people, 122); assert.equal(s.jobs.length, 2); assert(r.lines.length); }
 
+// programs cost shards and need what comes before them; the whole tree can be finished
+{ const s = S.START(); assert(!S.install(s, 'defence')); assert(S.install(s, 'nav')); assert.equal(s.shards, 0); assert(!S.install(s, 'nav')); S.bank(s, [{ t: 'shard' }]); assert.equal(s.shards, 1); s.shards = 99;
+  for (let i = 0; i < 12; i++) for (const p of S.PROGRAMS) S.install(s, p.id); assert.equal(s.programs.length, S.PROGRAMS.length); assert(S.flows(s).food.make > S.flows(S.START()).food.make); }
+
 // the dome: alone you can hold on for food and water, waking people costs, neglect kills
 { const s = S.START(), f = S.flows(s); assert.equal(f.food.make, f.food.use); assert.equal(f.water.make, f.water.use); assert(f.power.make < f.power.use + 3);
   assert(S.wake(s, 'botany')); assert(!S.wake(s, 'botany')); assert(S.wake(s, 'mech')); assert.match(S.canWake(s, 'pilot'), /bunk/); assert(S.flows(s).air.use === 3);

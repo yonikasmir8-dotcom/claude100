@@ -1,4 +1,4 @@
-"""Powered exosuit around a suited person. Every limb turns about its joint; arms hang at rest."""
+"""The heavy frame: a walking machine with an empty cradle in its chest where the bot docks. Every limb turns about its joint; arms hang at rest."""
 from vkit import *
 reset(41); M = hardware(); suit = mat('suit', '#4c5557', worn=.02, rust=0, dust=.35, rough=.93, bump=.7, grime=.7); pad = mat('padding', '#2a2f31', worn=.05, rust=0, dust=.35, rough=.9, bump=.4); visor = mat('visor', '#d98a2a', metal=.95, worn=0, rust=0, dust=.08, rough=.1, bump=.02)
 H_, K_, A_ = (.19, 0, 1.28), (.21, -.03, .72), (.21, .03, .17); S_, E_, W_ = (.4, 0, 1.98), (.46, .03, 1.48), (.47, -.06, 1.08)

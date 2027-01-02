@@ -1,6 +1,9 @@
 """Shared pieces for vehicles, suits and ships, on top of kit.py."""
+import sys, types, os
+# kit.mat() reuses the name of its `paint` argument for a shader socket; rename the socket so paint slots work. No effect once kit.py is fixed.
+kit = types.ModuleType('kit'); kit.__file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'); sys.modules['kit'] = kit
+exec(compile(open(kit.__file__).read().replace("    paint = mix(math_('MULTIPLY', big, .5)", "    coat = mix(math_('MULTIPLY', big, .5)").replace("; paint = mix(math_('MULTIPLY', fine, .16), paint,", "; coat = mix(math_('MULTIPLY', fine, .16), coat,").replace("c = mix(ramp(chip, .05, .5), paint, primer)", "c = mix(ramp(chip, .05, .5), coat, primer)"), 'kit.py', 'exec'), kit.__dict__)
 from kit import *
-import kit
 PI = math.pi; SIDE = (0, PI / 2, 0); FWD = (PI / 2, 0, 0)
 
 def panels(m, w=.6, h=.35, r=1., gap=.006, dark=.35, tint=.16):
@@ -14,15 +17,15 @@ def panels(m, w=.6, h=.35, r=1., gap=.006, dark=.35, tint=.16):
 
 def scrap():
     M = dict(
-        rust=mat('rust', '#5a3a28', worn=.7, rust=.85, dust=.55), black=mat('blackp', '#1b1a1a', worn=.75, rust=.55, dust=.5), bone=mat('bone', '#cdbf9e', worn=.1, rust=.15, dust=.35, rough=.75, grime=.95), blood=mat('blood', '#6e150e', worn=.7, rust=.5, dust=.4),
-        sand=mat('sandp', '#9a7748', worn=.65, rust=.55, dust=.5), steel=mat('steel', '#77746c', metal=.85, worn=.2, rust=.55, dust=.3, rough=.4), iron=mat('iron', '#3a3633', metal=.7, worn=.5, rust=.7, dust=.35, rough=.55), chrome=mat('chrome', '#b0aca4', metal=.95, worn=.1, rust=.35, dust=.15, rough=.2),
+        rust=mat('rust', '#5a3a28', worn=.7, rust=.85, dust=.55), black=mat('blackp', '#1b1a1a', worn=.75, rust=.55, dust=.5, paint=3), bone=mat('bone', '#cdbf9e', worn=.1, rust=.15, dust=.35, rough=.75, grime=.95), blood=mat('blood', '#6e150e', worn=.7, rust=.5, dust=.4, paint=1),
+        sand=mat('sandp', '#9a7748', worn=.65, rust=.55, dust=.5, paint=2), steel=mat('steel', '#77746c', metal=.85, worn=.2, rust=.55, dust=.3, rough=.4), iron=mat('iron', '#3a3633', metal=.7, worn=.5, rust=.7, dust=.35, rough=.55), chrome=mat('chrome', '#b0aca4', metal=.95, worn=.1, rust=.35, dust=.15, rough=.2),
         rub=mat('rubber', '#121110', worn=0, rust=0, dust=.75, rough=.9, grime=.2, bump=.5), cloth=mat('cloth', '#5d4630', worn=.05, rust=0, dust=.6, rough=.95, bump=.6), dark=mat('dark', '#0d0d0e', worn=.2, rust=.1, dust=.3, rough=.6), glass=mat('glass', '#14181a', worn=0, rust=0, dust=.55, rough=.12, grime=.3, bump=.05),
         clean=mat('clean', '#e9ecea', worn=.08, rust=0, dust=.12, rough=.3, grime=.4), lamp=mat('lamp', '#ffe2a8', glow=6.), red=mat('tail', '#ff2410', glow=5.), ring=mat('ring', '#ffffff', glow=2.5))
     return type('M', (), M)
 
 def hardware():
     M = dict(
-        white=mat('white', '#dcdcd4', worn=.3, rust=.08, dust=.3, rough=.42), grey=mat('grey', '#8d9492', worn=.35, rust=.1, dust=.3), orange=mat('orange', '#d9591c', worn=.35, rust=.1, dust=.3, rough=.42), dark=mat('dark', '#1c2022', worn=.3, rust=.05, dust=.25, rough=.55), steel=mat('steel', '#85847e', metal=.9, worn=.15, rust=.12, dust=.2, rough=.34),
+        white=mat('white', '#dcdcd4', worn=.3, rust=.08, dust=.3, rough=.42, paint=1), grey=mat('grey', '#8d9492', worn=.35, rust=.1, dust=.3, paint=2), orange=mat('orange', '#d9591c', worn=.35, rust=.1, dust=.3, rough=.42, paint=3), dark=mat('dark', '#1c2022', worn=.3, rust=.05, dust=.25, rough=.55), steel=mat('steel', '#85847e', metal=.9, worn=.15, rust=.12, dust=.2, rough=.34),
         chrome=mat('chrome', '#c4c2bc', metal=.95, worn=.05, rust=.05, dust=.1, rough=.16), rub=mat('rubber', '#131415', worn=0, rust=0, dust=.35, rough=.85, grime=.3, bump=.4), cloth=mat('cloth', '#a9aba2', worn=.03, rust=0, dust=.3, rough=.95, bump=.6), copper=mat('copper', '#b0652f', metal=.9, worn=.1, rust=.05, dust=.1, rough=.28), glass=mat('glass', '#0b1a20', worn=0, rust=0, dust=.14, rough=.07, grime=.1, bump=.02),
         gold=mat('gold', '#c98a2c', metal=.95, worn=.05, rust=0, dust=.1, rough=.25, bump=.9), burnt=mat('burnt', '#3b3532', metal=.8, worn=.2, rust=.3, dust=.1, rough=.45), green=mat('pcb', '#0e4a3a', worn=.1, rust=0, dust=.15, rough=.4),
         lamp=mat('lamp', '#eaf6ff', glow=6.), cyan=mat('cyan', '#5fe8ff', glow=4.), amber=mat('amber', '#ff8a2a', glow=5.), red=mat('red', '#ff2a18', glow=5.), lime=mat('lime', '#5dff8a', glow=5.), jet=mat('jet', '#7fc8ff', glow=5.))

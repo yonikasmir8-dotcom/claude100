@@ -1,5 +1,10 @@
 """Materials and building helpers for the wasteland props. Same bake node names as kit.mat, so kit.finish bakes them."""
 import bpy, bmesh, math, json, os, struct, sys
+def _kit(): # kit.mat() reuses its `paint` argument as a local name; rename the local in memory until kit.py is fixed
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'); t = open(p).read()
+    if '    paint = mix(' in t: t = t.replace("    paint = mix(math_('MULTIPLY', big", "    coat = mix(math_('MULTIPLY', big").replace("paint = mix(math_('MULTIPLY', fine, .16), paint,", "coat = mix(math_('MULTIPLY', fine, .16), coat,").replace("ramp(chip, .05, .5), paint, primer", "ramp(chip, .05, .5), coat, primer")
+    m = type(sys)('kit'); m.__file__ = p; sys.modules['kit'] = m; exec(compile(t, p, 'exec'), m.__dict__)
+_kit()
 import kit
 from kit import *
 SAND = (.56, .31, .145, 1)
@@ -100,6 +105,9 @@ def drift(rx, ry, h, loc=(0, 0, 0), m=None, seed=None, n=18):
     return add(bm, m or sandm(), loc)
 def stone(r, loc, m, scale=(1, 1, 1), k=.45, s=1.1, sub=3, rot=(0, 0, 0)):
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1); o = R.random() * 90
+    cuts = [(V(R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1)).normalized(), R.uniform(.62, .9)) for _ in range(11)] # flat breaks, as rock splits
+    for v in bm.verts:
+        for d, h in cuts: q = v.co.dot(d) - h; v.co -= d * q if q > 0 else V(0, 0, 0)
     for v in bm.verts: c = v.co.copy(); e = noise.noise(c * s + V(o, 0, 0)) + .5 * noise.noise(c * s * 2.3 + V(0, o, 0)) + .25 * noise.noise(c * s * 5 + V(0, 0, o)); v.co = V(*(c[i] * (1 + e * k) * r * scale[i] for i in range(3)))
     return add(bm, m, loc, rot)
 def gem(r, h, loc, m, rot=(0, 0, 0), n=6): # crystal point

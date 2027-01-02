@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Savior</title>
-<meta name="claude:search" content="Savior is a 3D survival and rocket building game. You wake trapped in a sleep pod in a glowing biodome on a wild desert Earth. You fix its wiring, keep the dome alive, choose whom to wake, roam the wasteland, build rockets, rovers and exosuits, stop asteroids, fight raiders, fly spaceships and terraform Mars. Lush inside, dust and wreckage outside. An open-world survival adventure with rocket building.">
+<meta name="claude:search" content="Savior is a 3D survival adventure. You are a failsafe robot that boots up trapped in a maintenance pod on a wild desert Earth, with most of its programming missing. You fix your own wiring, keep a glowing biodome and its sleepers alive, roam the wasteland in a buggy, fabricate upgrades for your body and vehicles, build rockets, fight raiders, fly ships and terraform Mars. Lush inside, dust and wreckage outside.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -89,7 +89,7 @@ label{display:flex;align-items:center;gap:8px;min-height:36px}input{width:20px;h
 <div id="boot"><h1>Savior</h1><p id="bootmsg">Waking the systems</p></div>
 <div id="build" hidden>
   <div id="bar"><h1>Savior</h1><span>Cash <b id="cash"></b></span><span>Alive <b id="people"></b></span><span>Air filters <b id="days"></b></span><span>Day <b id="day"></b></span><span id="wind"></span>
-    <div class="r"><button id="filters"></button><button id="mute"></button><button id="ask">Ask Pell</button></div></div>
+    <div class="r"><button id="filters"></button><button id="mute"></button><button id="ask">Memory</button></div></div>
   <div id="goals"><button id="aim"></button><p id="threat" hidden></p></div>
   <section class="panel" id="tray" aria-label="Parts"><h2>Parts</h2><div id="tabs"></div><div class="list" id="parts"></div><p id="next"></p></section>
   <section class="panel" id="plan" aria-label="Your rocket"><h2>Your rocket</h2><ul class="list" id="stack"></ul>
@@ -106,7 +106,7 @@ label{display:flex;align-items:center;gap:8px;min-height:36px}input{width:20px;h
   <div id="pads"></div>
 </div>
 <section id="box" class="box" role="dialog" aria-modal="true" hidden></section>
-<section id="talk" role="dialog" aria-label="Conversation" hidden><div id="face"></div><div><b id="who"></b><p id="said"></p><div class="b"><button id="skip">Skip</button><button class="go" id="more">Next</button></div></div></section>
+<section id="talk" role="dialog" aria-label="Memory" hidden><div id="face"></div><div><b id="who"></b><p id="said"></p><div class="b"><button id="skip">Skip</button><button class="go" id="more">Next</button></div></div></section>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module">
 const ASSETS = ['parts', 'shed', 'rocketbits', 'dome', 'bot', 'bot_kit', 'buggy', 'buggy_kit', 'drone', 'drone_kit', 'exosuit', 'exosuit_kit', 'lander', 'lander_kit', 'ship_kit', 'swift', 'heron', 'albatross', 'interceptor', 'raider', 'warrig', 'scout', 'props', 'nodes', 'wrecks', 'ruins', 'scrapyard', 'terraformer', 'fort', 'pylon', 'launch', 'airfield', 'booster', 'bones', 'vault'];

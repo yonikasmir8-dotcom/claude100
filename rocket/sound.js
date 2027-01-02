@@ -44,8 +44,14 @@ const Snd = (() => {
     // piston engines: a pulse at firing rate chops both tone and exhaust noise; war machines add a lumpy half-beat and clatter
     const motorcar = (f, cut, grit, lump) => { const g = gain(0, out), lp = filter('lowpass', cut, 1.5, g), chop = gain(.5, lp), o = osc('sawtooth', f, gain(.5, chop)), p = osc('square', f / 2, gain(.35, chop)), fire = osc('sawtooth', f / 4, gain(.45, chop.gain)), l = osc('sine', f / 8, gain(lump, chop.gain)); src(.5, gain(grit, chop)); return { g, lp, cut, f, o: [[o, 1], [p, .5], [fire, .25], [l, .125]] }; };
     const buggy = motorcar(72, 900, .5, .1), war = motorcar(40, 520, .9, .4); src(.7, filter('bandpass', 2100, 6, gain(.35, war.g)));
+    // small geared joint: two whining tones and a little tooth noise
+    const srv = gain(0, out), teeth = gain(.75, srv), vf = filter('bandpass', 1300, 1.2, teeth), s1 = osc('sawtooth', 240, gain(.5, vf)), s2 = osc('triangle', 723, gain(.5, vf)); osc('square', 46, gain(.22, teeth.gain)); src(1, filter('bandpass', 3100, 5, gain(.3, vf)));
+    const sv = [[s1, 1], [s2, 3.01]];
+    // fabricator: a print head sweeping back and forth over a bed hum, with a fan
+    const fab = gain(0, out), ff = filter('bandpass', 900, 2, fab), f1 = osc('square', 392, gain(.16, ff)), f2 = osc('sawtooth', 588, gain(.14, ff)), stepLfo = osc('square', 1.6, gain(95, f1.frequency)); stepLfo.connect(gain(140, f2.frequency)); osc('triangle', .45, gain(420, ff.frequency)); osc('sine', 60, gain(.3, fab)); src(.9, filter('bandpass', 1500, .6, gain(.16, fab)));
+    const spr = gain(0, out); src(1, filter('highpass', 3000, .6, gain(.5, spr))); src(.8, filter('bandpass', 7200, 2, gain(.7, spr))); osc('sine', 38, gain(.12, spr));
     const leak = gain(0, out), lh = filter('bandpass', 5200, 1.4, leak); src(1, lh); osc('sine', 7.1, gain(260, lh.frequency));
-    loops = { eng, low, roar, roarG, wnd, wf, mot, mf, m: [[m1, 1], [m2, 1.013], [m3, 2]], las, arc, leak, lh, beat: 0, gst, gf, sto, buggy, war };
+    loops = { eng, low, roar, roarG, wnd, wf, mot, mf, m: [[m1, 1], [m2, 1.013], [m3, 2]], las, arc, leak, lh, beat: 0, gst, gf, sto, buggy, war, srv, sv, fab, spr };
   }
   const glide = (p, v, k = .08) => p.setTargetAtTime(v, ctx.currentTime, k);
 
@@ -107,8 +113,8 @@ const Snd = (() => {
     alarm() { tone('square', 740, 740, 0, .01, .14, .09); tone('square', 560, 560, .17, .01, .14, .09); },
     win() { [60, 64, 67, 72, 76, 79].forEach((n, i) => { tone('triangle', hz(n), hz(n), i * .1, .01, .9, .17); tone('sine', hz(n + 12), hz(n + 12), i * .1, .01, .6, .07); }); [48, 60, 64, 67].forEach(n => tone('sawtooth', hz(n), hz(n), .62, .05, 1.6, .045)); },
     data() { for (let i = 0; i < 7; i++) { const f = hz(84 + [0, 3, 7, 10, 12][Math.floor(Math.random() * 5)]); tone('square', f, f, i * .05, .002, .035, .06); } tone('sine', 1560, 1560, .38, .004, .25, .14); },
-    // pass 'firsts' or 'raider' for a voice other than Pell's
-    blip(who) { const f = who === 'firsts' ? rand(84, 100) : who === 'raider' ? rand(105, 150) : rand(165, 230); tone('triangle', f, f * rand(.8, 1.15), 0, .006, .06, .4); tone('sawtooth', f * 2.02, f * 1.8, 0, .006, who === 'firsts' ? .16 : .045, .035); if (who === 'raider') hiss('bandpass', 1800, 1300, 2, 0, .004, .07, .5); },
+    // pass 'firsts', 'raider' or 'bot' for a voice other than Pell's
+    blip(who) { const f = who === 'firsts' ? rand(84, 100) : who === 'raider' ? rand(105, 150) : who === 'bot' ? rand(520, 760) : rand(165, 230); tone('triangle', f, f * rand(.8, 1.15), 0, .006, .06, .4); tone('sawtooth', f * 2.02, f * 1.8, 0, .006, who === 'firsts' ? .16 : .045, .035); if (who === 'raider') hiss('bandpass', 1800, 1300, 2, 0, .004, .07, .5); },
 // no argument: exosuit. 'metal' and 'grass' are boots on deck plate and undergrowth
     step(on) {
       if (on === 'metal') { tone('sine', rand(120, 150), 60, 0, .002, .08, .35); tone('triangle', rand(420, 540), 390, 0, .001, .16, .1); hiss('bandpass', 1500, 700, 2, 0, .001, .05, .3); }
@@ -121,6 +127,9 @@ const Snd = (() => {
     breaker() { tone('sine', 150, 40, 0, .002, .35, .9); hiss('bandpass', 1900, 600, 2, 0, .001, .1, .9); tone('triangle', 310, 290, .005, .001, .3, .15); tone('sawtooth', 50, 100, .18, .35, .9, .09); [64, 71, 76].forEach((n, i) => tone('sine', hz(n), hz(n), .5 + i * .12, .02, .7, .09)); },
     airAlarm() { tone('triangle', 880, 830, 0, .02, .22, .2); tone('triangle', 660, 620, .3, .02, .3, .2); tone('sine', 110, 110, 0, .05, .5, .1); },
     thunder() { hiss('lowpass', 900, 50, .8, 0, .02, 3, .9); hiss('bandpass', 260, 70, .7, .25, .3, 2.4, .7); for (let i = 0; i < 4; i++) tone('sine', rand(45, 70), 26, rand(0, 1.2), .03, .8, .35); },
+    relay() { hiss('bandpass', 3300, 2600, 5, 0, .001, .018, .7); tone('triangle', 1250, 900, 0, .001, .02, .25); hiss('bandpass', 2300, 1900, 5, .045, .001, .014, .35); },
+    // coil hum rises, drives tick over, then three tones and the status light
+    boot() { tone('sine', 48, 120, 0, .5, 1.4, .3); tone('sawtooth', 60, 480, .1, .9, .7, .05); for (let i = 0; i < 9; i++) hiss('bandpass', rand(2200, 3600), 2000, 6, .25 + i * .11 + rand(0, .03), .001, .02, .4); [69, 64, 76].forEach((n, i) => { tone('triangle', hz(n), hz(n), 1.5 + i * .17, .008, .4, .22); tone('sine', hz(n + 12), hz(n + 12), 1.5 + i * .17, .008, .5, .08); }); },
     breath() { hiss('bandpass', 900, 1500, 1.2, 0, .75, .3, .3); hiss('bandpass', 1100, 480, 1, 1.25, .25, 1, .36); },
     creature() { call(0, .5); if (Math.random() < .5) call(rand(.5, 1.1), .3); },
     zap() { for (let i = 0; i < 6; i++) { const t = i * .03 + rand(0, .02); hiss('highpass', rand(2500, 5000), 1800, 1, t, .001, .035, .4); tone('sawtooth', rand(600, 1800), 90, t, .001, .05, .12); } tone('square', 100, 60, .2, .004, .16, .1); },
@@ -145,6 +154,10 @@ const Snd = (() => {
     wind(level) { if (!ctx) return; const l = clamp(level); glide(loops.wnd.gain, l * .3, .3); glide(loops.wf.frequency, 300 + 500 * l, .4); },
     motor(level, pitch = .5) { if (!ctx) return; const l = clamp(level), p = clamp(pitch); glide(loops.mot.gain, l * .13); glide(loops.mf.frequency, 500 + 1500 * p); for (const [o, k] of loops.m) glide(o.frequency, (55 + 130 * p) * k); },
     laser(on) { if (ctx) glide(loops.las.gain, on ? .12 : 0, .025); },
+    // joints moving: 0 still, 1 fast
+    servo(level) { if (!ctx) return; const l = clamp(level); glide(loops.srv.gain, l && .05 + l * .13, .03); for (const [o, k] of loops.sv) glide(o.frequency, (170 + 330 * l) * k, .05); },
+    fab(level) { if (ctx) glide(loops.fab.gain, clamp(level) * .22, .2); },
+    spray(level) { if (ctx) glide(loops.spr.gain, clamp(level) * .22, .03); },
     gust(level) { if (!ctx) return; const l = clamp(level); glide(loops.gst.gain, l * .5, .5); },
     sandstorm(level) { if (ctx) glide(loops.sto.gain, clamp(level) * .5, .6); },
     buggy(level, rev = .3) { rev = clamp(rev); if (ctx) drive(loops.buggy, clamp(level) * .32, 1 + 2.2 * rev, rev); },

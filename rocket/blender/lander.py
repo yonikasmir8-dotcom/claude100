@@ -1,6 +1,6 @@
 """Lander: gold-foil tank bay, white crew-less cabin, four shock-absorbing legs, a rover ramp. Stands on its feet at z=0."""
 from vkit import *
-reset(61); M = hardware(); W = panels(mat('shellw', '#dcdcd6', worn=.25, rust=.02, dust=.25, rough=.4), .55, .35, 1.1)
+reset(61); M = hardware(); W = panels(mat('shellw', '#dcdcd6', worn=.25, rust=.02, dust=.25, rough=.4, paint=1), .55, .35, 1.1)
 N8 = lambda r, z, k=0: [(math.cos(a) * r, math.sin(a) * r, z) for a in (i / 8 * math.tau + PI / 8 + k for i in range(8))]
 group('body')
 def oct(r0, r1, z0, z1, m, b=.03): bm = bmesh.new(); A = [bm.verts.new(p) for p in N8(r0, z0)]; B = [bm.verts.new(p) for p in N8(r1, z1)]; [bm.faces.new((A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i])) for i in range(8)]; bm.faces.new(A[::-1]); bm.faces.new(B); return add(bm, m, bevel=b, smooth=True)

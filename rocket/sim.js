@@ -218,7 +218,7 @@ const fmtKg = m => m < 1 ? Math.round(m * 1000) + ' g' : m < 1000 ? +m.toFixed(1
 const fmtCash = c => '$' + (c < 1e6 ? Math.round(c).toLocaleString('en-US') : num(c));
 
 // ---- The dome's books. Pure functions on the save object, so the test can play the whole story. ----
-const START = () => ({ v: 2, open: 3, record: 0, cash: 60, days: 12, people: 120, stock: { cap: 2, bottle: 3, nozzle: 2 }, stack: ['cap', 'bottle', 'nozzle'], crew: false, sci: {}, placed: 0, ch: 0, told: -1, day: 1, wind: 2, mats: {}, ship: 0, terra: 0, forms: 0, worlds: {}, domeUp: false, ach: [], ended: false, threat: null, met: [], drop: null, twists: [], done: [], track: 0, jobs: [], jobsDone: 0, rescued: 0, seen: [], food: 14, water: 14, power: 60, up: { garden: 1, recycler: 1, scrubber: 0, solar: 1, bunks: 1 }, ai: 0, broken: {}, awake: [], beds: [{ g: 1 }, { g: .5 }, { g: 0 }, null, null, null], events: 0 });
+const START = () => ({ v: 2, open: 3, record: 0, cash: 60, days: 12, people: 120, stock: { cap: 2, bottle: 3, nozzle: 2 }, stack: ['cap', 'bottle', 'nozzle'], crew: false, sci: {}, placed: 0, ch: 0, told: -1, day: 1, wind: 2, mats: {}, ship: 0, terra: 0, forms: 0, worlds: {}, domeUp: false, ach: [], ended: false, threat: null, met: [], drop: null, twists: [], done: [], track: 0, jobs: [], jobsDone: 0, rescued: 0, seen: [], food: 14, water: 14, power: 60, up: { garden: 1, recycler: 1, scrubber: 0, solar: 1, bunks: 1 }, ai: 0, shards: 1, programs: [], broken: {}, awake: [], beds: [{ g: 1 }, { g: .5 }, { g: 0 }, null, null, null], events: 0 });
 const needs = (save, stack = save.stack) => { const left = { ...save.stock }, buy = []; for (const id of stack) if (left[id] > 0) left[id]--; else buy.push(id); return { buy, left, cost: buy.reduce((t, id) => t + P[id].cost, 0) }; };
 // Why this rocket cannot fly today, or ''.
 function missionProblem(save) {
@@ -230,7 +230,7 @@ function missionProblem(save) {
 }
 const crewOf = save => P[save.stack[0]].crew === 120 ? save.people : save.crew ? Math.min(P[save.stack[0]].crew || 0, save.awake.length) : 0; // you always fly; crew are the people you took along
 const known = (save, id) => PARTS.indexOf(P[id]) < save.open;
-function startMission(save, guide) { const n = needs(save); if (missionProblem(save)) return null; save.cash -= n.cost; save.stock = n.left; return newFlight([...save.stack], { wind: save.wind, crew: crewOf(save), guide: has(save, 'pilot') ? { ...guide, hold: (guide?.hold || 0) + .15 } : guide, tough: has(save, 'mech') ? 1.6 : 1, rock: save.threat?.id === 'kestrel' }); }
+function startMission(save, guide) { const n = needs(save); if (missionProblem(save)) return null; save.cash -= n.cost; save.stock = n.left; return newFlight([...save.stack], { wind: save.wind, crew: crewOf(save), guide: has(save, 'pilot') || knows(save, 'flight') ? { ...guide, hold: (guide?.hold || 0) + (has(save, 'pilot') ? .15 : 0) + (knows(save, 'flight') ? .1 : 0) } : guide, tough: has(save, 'mech') ? 1.6 : 1, rock: save.threat?.id === 'kestrel' }); }
 // Buys what the rocket still lacks. Now and then the dearest part comes down short and has to be fetched: returns its id.
 function order(save, rnd = Math.random) {
   const n = needs(save); if (missionProblem(save) || !n.buy.length) return '';
@@ -253,7 +253,7 @@ function threats(save, r, passed = 1) {
     if (t.done(r)) { save.cash += t.pay; save.days += 3; save.threat = null; out.won = t; }
     else if ((save.threat.left -= passed) <= 0) { out.toll = Math.min(t.toll, save.people); save.people -= out.toll; save.threat = null; out.lost = t; }
   }
-  if (!save.threat && !out.won && !out.lost) { const n = THREATS.find(x => save.done.includes(x.after) && !save.met.includes(x.id)); if (n) { save.met.push(n.id); save.threat = { id: n.id, left: n.days + (save.ai >= 4 ? 2 : 0) }; out.now = n; } }
+  if (!save.threat && !out.won && !out.lost) { const n = THREATS.find(x => save.done.includes(x.after) && !save.met.includes(x.id)); if (n) { save.met.push(n.id); save.threat = { id: n.id, left: n.days + (save.ai >= 4 ? 2 : 0) + (knows(save, 'radio') ? 1 : 0) }; out.now = n; } }
   const tw = (k, on) => { if (on && !save.twists.includes(k)) { save.twists.push(k); out.twists.push(k); } };
   tw('A', save.met.includes('kestrel') && save.threat?.id !== 'kestrel'); tw('B', r.bodies?.includes('mars') && save.twists.includes('A')); tw('C', save.terra >= 50); tw('D', out.now?.id === 'warden'); tw('E', r.bodies?.includes('haven'));
   return out;
@@ -279,7 +279,7 @@ function flows(save) {
   return {
     air: { have: save.days, make: u.scrubber * b('scrubber') + (has(save, 'air') ? 2 : 0), use: save.domeUp ? 0 : mouths },
     water: { have: save.water, make: (u.recycler * 1.5 - .5) * b('recycler') + (has(save, 'water') ? 2 : 0), use: mouths },
-    food: { have: save.food, make: (u.garden * 1.5 - .5) * b('garden') + (has(save, 'botany') ? 2 : 0), use: mouths },
+    food: { have: save.food, make: (u.garden * 1.5 - .5) * b('garden') + (has(save, 'botany') ? 2 : 0) + (knows(save, 'agri') ? 1 : 0), use: mouths },
     power: { have: save.power, make: (6 + u.solar * 4) * b('solar') + (has(save, 'power') ? 8 : 0), use: asleep * .05 + mouths + u.garden + u.recycler + u.scrubber },
   };
 }
@@ -292,17 +292,35 @@ function upgrade(save, k) { if (upgradeProblem(save, k)) return false; const c =
 // Beds: null is empty, g runs 0 to 1 over four days.
 function harvest(save, i) { const b = save.beds[i]; if (!b || b.g < 1) return 0; save.beds[i] = null; save.food += 3; return 3; }
 function plant(save, i) { if (save.beds[i] || i >= save.beds.length) return false; save.beds[i] = { g: 0 }; return true; }
-// The dome's AI. She starts as a cracked voice in your pod and gets more of herself back with every module.
+// Your own core memory. The voice in your head is what is left of it, and every repair brings more back.
 const AI = [
   { name: 'Cracked voice', gives: 'Basic tips, and how to fix your pod' },
   { name: 'Clear voice', gives: 'Mission advice', cash: 60, mats: { copper: 4 } },
   { name: 'Diagnostics', gives: 'Names the fault in every emergency', cash: 900, mats: { copper: 10, glass: 2 } },
   { name: 'Flight computer', gives: 'Exact flight readouts', cash: 9e3, mats: { copper: 20, crystal: 1 } },
   { name: 'Watchtower', gives: 'Two more days of warning before every threat', cash: 12e4, mats: { copper: 40, crystal: 4 } },
-  { name: 'Whole again', gives: 'She remembers everything', cash: 1e6, mats: { crystal: 12 } },
+  { name: 'Whole again', gives: 'You remember everything', cash: 1e6, mats: { crystal: 12 } },
 ];
-const aiProblem = save => { const n = AI[save.ai + 1]; if (!n) return 'She is whole.'; const lack = Object.keys(n.mats).filter(m => (save.mats[m] || 0) < n.mats[m]).map(m => `${n.mats[m] - (save.mats[m] || 0)} ${m}`); if (save.cash < n.cash) lack.unshift(fmtCash(n.cash - save.cash)); return lack.length ? `Still needed: ${lack.join(', ')}.` : ''; };
+const aiProblem = save => { const n = AI[save.ai + 1]; if (!n) return 'Your memory is whole.'; const lack = Object.keys(n.mats).filter(m => (save.mats[m] || 0) < n.mats[m]).map(m => `${n.mats[m] - (save.mats[m] || 0)} ${m}`); if (save.cash < n.cash) lack.unshift(fmtCash(n.cash - save.cash)); return lack.length ? `Still needed: ${lack.join(', ')}.` : ''; };
 function upgradeAI(save) { if (aiProblem(save)) return false; const n = AI[++save.ai]; save.cash -= n.cash; for (const m in n.mats) save.mats[m] -= n.mats[m]; return true; }
+// Lost programming. Shards of it lie out in the wasteland, and every mission shakes one loose from your own core.
+const PROGRAMS = [
+  { id: 'nav', name: 'Navigation', shards: 1, gives: 'Every place you have heard of shows on the map' },
+  { id: 'salvage', name: 'Salvage', shards: 1, gives: 'A fifth more materials from every trip' },
+  { id: 'agri', name: 'Agriculture', shards: 2, gives: 'The garden makes 1 more food a day' },
+  { id: 'power', name: 'Power management', shards: 2, gives: 'You and your vehicles run a fifth longer' },
+  { id: 'fab', name: 'Fabrication', shards: 2, needs: ['salvage'], gives: 'Fabricated parts come out one star better' },
+  { id: 'defence', name: 'Defence', shards: 3, needs: ['nav'], gives: 'Your weapons hit a quarter harder' },
+  { id: 'medic', name: 'Life support', shards: 3, needs: ['agri'], gives: 'Failing pods are much easier to save' },
+  { id: 'flight', name: 'Flight control', shards: 3, needs: ['nav'], gives: 'Rockets hold steadier in the wind' },
+  { id: 'armour', name: 'Damage control', shards: 4, needs: ['defence'], gives: 'You and your vehicles take a fifth less damage' },
+  { id: 'radio', name: 'Signals', shards: 4, needs: ['defence'], gives: 'You hear threats coming a day earlier' },
+  { id: 'negotiate', name: 'Negotiation', shards: 5, needs: ['radio', 'medic'], gives: 'Strangers join you, and some raiders let you pass' },
+  { id: 'order', name: 'The Order directive', shards: 6, needs: ['negotiate', 'armour'], gives: 'What you were really built to do' },
+];
+const knows = (save, id) => save.programs.includes(id);
+const programProblem = (save, id) => { const p = PROGRAMS.find(x => x.id === id), miss = (p.needs || []).filter(n => !knows(save, n)); return knows(save, id) ? 'Installed.' : miss.length ? `Needs ${miss.map(n => PROGRAMS.find(x => x.id === n).name).join(' and ')} first.` : save.shards < p.shards ? `Needs ${p.shards - save.shards} more memory shard${p.shards - save.shards > 1 ? 's' : ''}.` : ''; };
+function install(save, id) { if (programProblem(save, id)) return false; save.shards -= PROGRAMS.find(x => x.id === id).shards; save.programs.push(id); return true; }
 const EVENTS = ['leak', 'fire', 'scrubber', 'pump', 'blackout', 'podfail', 'blight', 'storm', 'shard', 'knock'];
 // What an emergency costs. fixed: 0 (ignored) to 1 (handled perfectly).
 function domeEvent(save, id, fixed) {
@@ -314,7 +332,7 @@ function domeEvent(save, id, fixed) {
   if (id === 'blackout' || id === 'storm') return { text: brk('solar') ? 'The power core is crippled until you repair it.' : lost(take('power', 30), 'power') };
   if (id === 'blight') { let n = 0; save.beds = save.beds.map(b => b && Math.random() < bad ? (n++, null) : b); return { text: n ? `${n} beds died.` : 'The garden is clean.' }; }
   if (id === 'fire') return { text: lost(take('food', 5), 'days of food') + (brk('garden') ? ' The garden is damaged.' : '') };
-  if (id === 'podfail') { const gone = fixed < (has(save, 'medic') ? .3 : .55) && save.people > save.awake.length; if (gone) save.people--; return { text: gone ? 'The sleeper in the pod died.' : 'The sleeper is stable.', died: gone }; }
+  if (id === 'podfail') { const gone = fixed < .55 - (has(save, 'medic') ? .25 : 0) - (knows(save, 'medic') ? .2 : 0) && save.people > save.awake.length; if (gone) save.people--; return { text: gone ? 'The sleeper in the pod died.' : 'The sleeper is stable.', died: gone }; }
   if (id === 'knock') { if (fixed >= .5) { save.people++; save.rescued++; return { text: 'A stranger joins you. They take an empty pod.' }; } return { text: 'The knocking stops.' }; }
   return { text: '' };
 }
@@ -340,7 +358,7 @@ function keepWorld(save, id, res) { if (['mars', 'moon', 'haven'].includes(id) &
 // Drone trips and ship flights. res comes from the Field and Ship modes.
 function settleTrip(save, kind, res, rnd = Math.random) {
   const lines = [], items = res.lost && kind === 'ship' ? [] : res.items || [], cash = bank(save, items) + (res.lost ? 0 : res.cash || 0), mats = res.lost && kind === 'ship' ? {} : { ...res.mats }; // what already reached base is safe even if the rig is not
-  if (has(save, 'geo')) for (const k in mats) mats[k] = Math.round(mats[k] * 1.25);
+  const more = (has(save, 'geo') ? 1.25 : 1) * (knows(save, 'salvage') ? 1.2 : 1); for (const k in mats) mats[k] = Math.round(mats[k] * more);
   save.cash += res.lost ? 0 : res.cash || 0; addMats(save.mats, mats);
   if (cash) lines.push(['Salvage sold', cash]);
   for (const id of res.jobsDone || []) { const j = save.jobs.find(x => x.id === id); if (!j) continue; save.jobs.splice(save.jobs.indexOf(j), 1); save.jobsDone++; save.cash += j.pay; if (j.kind === 'filters') save.days += 3; lines.push(['Side job done', j.pay]); }
@@ -350,7 +368,7 @@ function settleTrip(save, kind, res, rnd = Math.random) {
   const starved = nextDay(save, rnd); return { kind, ...res, items, mats, lines, starved, dead: 0, fresh: [], bodies: res.dest && !res.lost ? [res.dest] : [] };
 }
 const FIELDS = [{ id: 'scrap', name: 'Ring road scrapyard', lv: 1, pay: 12, parts: ['bottle', 'nozzle', 'mint', 'tube', 'powder', 'binbag', 'sticks'] }, { id: 'suburb', name: 'Drowned suburb', lv: 2, pay: 110, parts: ['tube', 'powder', 'alu', 'sugar', 'nylon', 'kit', 'cone'] }, { id: 'airfield', name: 'Dead airfield', lv: 3, pay: 1100, parts: ['steel', 'alcohol', 'canvas', 'cork', 'spectro', 'kero'] }];
-function bank(save, items) { let cash = 0; for (const c of items) { if (c.t === 'cash') cash += c.v; else if (c.t === 'days') save.days += c.v; else if (c.t === 'part') { save.stock[c.id] = (save.stock[c.id] || 0) + 1; if (c.drop) save.drop = null; } } save.cash += cash; return cash; }
+function bank(save, items) { let cash = 0; for (const c of items) { if (c.t === 'cash') cash += c.v; else if (c.t === 'days') save.days += c.v; else if (c.t === 'shard') save.shards += c.v || 1; else if (c.t === 'part') { save.stock[c.id] = (save.stock[c.id] || 0) + 1; if (c.drop) save.drop = null; } } save.cash += cash; return cash; }
 
 // Turns a finished flight into money, parts, people and story progress. Returns lines for the debrief.
 function settle(save, f, rnd = Math.random) {
@@ -387,7 +405,7 @@ const STORY = [
   { need: [5], goal: 'Land a rover on Mars', pay: 2e5, done: r => r.bodies?.includes('mars') },
   { need: [8], goal: 'Build a working terraformer on Mars', pay: 2e5, done: (r, s) => s.forms > 0 },
   { need: [5], goal: 'Build the Swift and dock it at the station', pay: 3e5, done: r => r.kind === 'ship' && r.docked && !r.lost },
-  { need: [10], goal: 'Build an exosuit and walk on the Moon or Mars in it', pay: 4e5, done: r => r.exo && !r.lost && r.bodies.some(b => b === 'moon' || b === 'mars') },
+  { need: [10], goal: 'Build a heavy frame and walk on the Moon or Mars in it', pay: 4e5, done: r => r.exo && !r.lost && r.bodies.some(b => b === 'moon' || b === 'mars') },
   { need: [9], goal: 'Terraform Mars to 50%', pay: 1e6, done: (r, s) => s.terra >= 50 },
   { need: [6, 12], goal: 'Lift the whole biodome into orbit', pay: 3e6, done: r => r.f?.end === 'orbit' },
   { need: [8], goal: 'Send a probe past Proxima Centauri', pay: 2e6, done: r => r.max > 4.25 * LY },
@@ -397,7 +415,7 @@ const STORY = [
 const openMissions = save => STORY.map((m, i) => i).filter(i => !save.done.includes(i) && STORY[i].need.every(n => save.done.includes(n)));
 function advance(save, r) {
   const won = []; let hit;
-  while ((hit = openMissions(save).find(i => STORY[i].done(r, save))) !== undefined) { won.push(STORY[hit]); save.done.push(hit); save.ch = save.done.length; save.cash += STORY[hit].pay; save.days += 3; if (save.track === hit) save.track = null; }
+  while ((hit = openMissions(save).find(i => STORY[i].done(r, save))) !== undefined) { won.push(STORY[hit]); save.done.push(hit); save.ch = save.done.length; save.cash += STORY[hit].pay; save.days += 3; save.shards++; if (save.track === hit) save.track = null; }
   if (save.track === null) save.track = openMissions(save)[0] ?? null;
   return won;
 }
@@ -410,4 +428,4 @@ function fillJobs(save, rnd = Math.random) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { PARTS, P, MAX_PARTS, LY, C, stagesOf, problem, newFlight, stageNow, dropStage, dropBoosters, openChute, readScience, canLand, peakOf, fallPoint, step, unlockCount, fmtDist, fmtTime, fmtCash, PLACES, BODIES, START, startMission, settle, advance, nextDay, needs, bank, missionProblem, canOrbit, order, cancelDrop, threats, THREATS, intercept, ROCK, openMissions, fillJobs, SLEEPERS, EVENTS, flows, canWake, wake, sleepAgain, upgradeCost, upgradeProblem, upgrade, AI, aiProblem, upgradeAI, harvest, plant, domeEvent, loadHold, addMats, SHIPS, shipProblem, buildShip, keepWorld, settleTrip, ZONES, zoneOf, filterCost, STORY };
+if (typeof module !== 'undefined') module.exports = { PARTS, P, MAX_PARTS, LY, C, stagesOf, problem, newFlight, stageNow, dropStage, dropBoosters, openChute, readScience, canLand, peakOf, fallPoint, step, unlockCount, fmtDist, fmtTime, fmtCash, PLACES, BODIES, START, startMission, settle, advance, nextDay, needs, bank, missionProblem, canOrbit, order, cancelDrop, threats, THREATS, intercept, ROCK, openMissions, fillJobs, SLEEPERS, EVENTS, flows, canWake, wake, sleepAgain, upgradeCost, upgradeProblem, upgrade, AI, aiProblem, upgradeAI, PROGRAMS, programProblem, install, harvest, plant, domeEvent, loadHold, addMats, SHIPS, shipProblem, buildShip, keepWorld, settleTrip, ZONES, zoneOf, filterCost, STORY };
