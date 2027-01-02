@@ -126,7 +126,7 @@ kit.add = add
 
 def done(name, at=None, size=None):
     """Bake, then put each part back at its own origin (or at `at[group]`, in Blender axes)."""
-    X[0] = 0.; size = size or (int(sys.argv[1]) if len(sys.argv) > 1 else 1024); kit.finish(name, size, samples=8); p = os.path.join(kit.OUT, name + '.glb'); d = open(p, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); tris = {}
+    X[0] = 0.; size = size or (int(sys.argv[1]) if len(sys.argv) > 1 else 1024); kit.finish(name, size, samples=5); p = os.path.join(kit.OUT, name + '.glb'); d = open(p, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); tris = {}
     for q in j['nodes']:
         q.pop('translation', None); g = q['name'].replace('_glow', '')
         if at and g in at: x, y, z = at[g]; q['translation'] = [x, z, -y]

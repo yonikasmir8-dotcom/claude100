@@ -1,21 +1,33 @@
-"""Modules for the bot. slot_variant__limb pieces ride that limb and turn about its joint."""
-from vkit import *
-reset(72); M = hardware(); SH, EL, WR = (.245, 0, 1.24), (.275, .02, .95), (.28, -.03, .7); V = lambda p, s: Vector((p[0] * s, p[1], p[2])); K = lambda n, o=(0, 0, 0): group(n, o); HD = (0, 0, 1.38); TO = (0, 0, .94)
-def on(sv, limb, j):
-    for nm, s in (('l', -1), ('r', 1)): group(f'{sv}__{limb}_{nm}', V(j, s)); yield s, V(j, s)
-K('head_lamp', HD); rod((0, .03, 1.66), (0, .03, 1.71), .012, M.steel); light((0, -.02, 1.735), .052, M.orange, M.lamp); box((.02, .09, .02), (0, .05, 1.735), M.dark, bevel=.004)
-K('head_dish', HD); rod((.165, .02, 1.56), (.2, .03, 1.7), .008, M.steel); lathe([(0, 0), (.04, .006), (.085, .03), (.11, .06), (.106, .063), (.08, .036), (.035, .012), (0, .008)], (.2, .03, 1.72), M.white, rot=(.8, .25, 0), n=36); rod((.2, .03, 1.72), (.213, -.018, 1.765), .003, M.steel, n=6); sphere(.01, (.213, -.02, 1.768), M.amber, n=10)
-arc = [(math.cos(a) * .15, math.sin(a) * .135) for a in (PI + i / 23 * PI for i in range(24))]
-K('head_visor', HD); loft([[(x * 1.14, y * 1.14, 1.59 + z) for x, y in arc] + [(x * 1.05, y * 1.05, 1.59 + z) for x, y in arc[::-1]] for z in (0, .045)], M.orange); box((.2, .012, .02), (0, -.16, 1.612), M.amber, bevel=0)
-for s, e in on('arms_tool', 'fore', EL):
-    w = V(WR, s); c = e.lerp(w, .5) + Vector((s * .055, 0, 0)); box((.035, .06, .15), c, M.orange, bevel=.01, seg=3); box((.005, .02, .01), c + Vector((s * .019, 0, .04)), M.lime, bevel=0); rod(c + Vector((0, -.02, -.07)), c + Vector((0, -.02, -.14)), .007, M.steel)
-    cyl(.011, .03, c + Vector((0, -.02, -.15)), M.copper) if s < 0 else cyl(.03, .006, c + Vector((0, -.02, -.14)), M.steel, rot=SIDE, n=28)
-for s, sh in on('arms_heavy', 'arm', SH): sphere(.105, sh + Vector((s * .035, 0, .015)), M.white, scale=(.8, 1, .85), n=26); box((.014, .15, .07), sh + Vector((s * .115, 0, 0)), M.orange, rot=(0, s * -.1, 0), bevel=.006)
-for s, e in on('arms_heavy', 'fore', EL): w = V(WR, s); loft([[(c.x + r * math.cos(q), c.y + r * math.sin(q), c.z) for q in (j / 28 * math.tau for j in range(28))] for c, r in ((e.lerp(w, t), r) for t, r in ((.15, .045), (.2, .062), (.75, .078), (.9, .068)))], M.white); [piston(e + Vector((s * .05, y, 0)), w + Vector((s * .05, y, .03)), .011, M.dark, M.chrome) for y in (-.03, .05)]
-K('torso_solar', TO); box((.16, .05, .2), (0, .15, 1.2), M.grey, bevel=.015, seg=3)
+"""Modules for the Failsafe. They bolt onto bot.py's bare skeleton; optic, core and frame stay in sight.
+slot_variant__limb pieces ride that limb and turn about its joint (same origins as bot.py)."""
+from bot import *
+reset(72); M = metals(); H = hardware(); P_ = mat('plate', '#8f3b1c', worn=.6, rust=.35, dust=.35, scale=2.4, paint=3); P_ = P_; A = mat('amberl', '#ffa01c', glow=4.)
+for n in P_.node_tree.nodes:
+    if n.type == 'BEVEL': n.inputs['Radius'].default_value = .004
+def on(sv, limb):
+    for nm, s in (('l', -1), ('r', 1)): group(f'{sv}__{limb}_{nm}', X(s)(J[limb])); yield s, X(s)
+def plates(o, t, loc, rot, m=None): box_ = plate(o, t, loc, m or P_, rot=rot, bevel=.003, seg=1); return box_
+HD, TO = J['head'], J['torso']
+group('head_lamp', HD); [(light((s * .03, -.03, 1.925), .024, M.cast, H.lamp), rod((s * .03, -.01, 1.9), (s * .03, -.012, 1.92), .005, M.mach)) for s in (-1, 1)]; box((.09, .02, .008), (0, -.008, 1.905), P_, bevel=.002)
+group('head_dish', HD); rod((.03, .05, 1.88), (.04, .06, 1.97), .005, M.mach); lathe([(0, 0), (.035, .005), (.07, .024), (.092, .05), (.088, .052), (.066, .029), (.03, .01), (0, .006)], (.04, .055, 1.985), M.pale, rot=(.9, .2, 0), n=28); rod((.04, .055, 1.985), (.05, .0, 2.03), .002, M.mach); kit.sphere(.007, (.05, -.002, 2.032), A, n=10); box((.05, .03, .012), (.03, .05, 1.885), M.cast, bevel=.002)
+group('head_visor', HD); loft([[(x, -.19 - dy, z) for x, z in ((.056, 1.866), (-.056, 1.866), (-.058, 1.872), (.058, 1.872))] for dy in (-.05, .035)], P_); [box((.003, .09, .035), (s * .056, -.17, 1.853), P_, rot=(-.15, 0, 0), bevel=.001) for s in (-1, 1)]
+for s, q in on('arms_tool', 'fore'):
+    c = q((.335, -.005, 1.17)); box((.03, .05, .11), c, P_, bevel=.005, seg=2); [rod(q((.3, -.01, z)), c + Vector((0, 0, z - 1.17)), .005, M.mach) for z in (1.14, 1.2)]; rod(c + Vector((0, -.01, -.05)), c + Vector((0, -.01, -.11)), .006, M.mach); box((.004, .016, .008), c + Vector((s * .016, 0, .03)), A, bevel=0)
+    cyl(.009, .024, c + Vector((0, -.01, -.115)), M.disc) if s < 0 else kit.cyl(.026, .004, c + Vector((0, -.012, -.11)), M.mach, rot=SIDE, n=22, bevel=0)
+for s, q in on('arms_heavy', 'arm'): plates([(-.055, -.07), (.055, -.07), (.065, .03), (.03, .07), (-.04, .07), (-.065, .03)], .007, q((.32, 0, 1.575)), (PI / 2, 0, s * PI / 2)); [rod(q((.275, y, z)), q((.32, y, z)), .005, M.mach) for y, z in ((-.03, 1.54), (.03, 1.54))]; piston(q((.27, .045, 1.52)), q((.29, .045, 1.36)), .011, M.mach, M.disc)
+for s, q in on('arms_heavy', 'fore'): plates([(-.04, -.085), (.036, -.085), (.05, .07), (-.035, .085)], .006, q((.335, -.006, 1.185)), (PI / 2, 0, s * PI / 2)); [rod(q((.3, y, z)), q((.335, y, z)), .0045, M.mach) for y, z in ((-.02, 1.13), (.02, 1.23))]; piston(q((.28, .05, 1.28)), q((.294, .035, 1.1)), .01, M.mach, M.disc)
+group('torso_solar', TO); Cast(1.).strut([(0, .1, 1.3), (0, .12, 1.45), (0, .11, 1.6)], .03, .012, (0, 1, 0)).strut([(-.1, .13, 1.56), (.1, .13, 1.56)], .014, .012, (0, 1, 0)).strut([(-.1, .13, 1.4), (.1, .13, 1.4)], .014, .012, (0, 1, 0)).make(M.cast, .0026, 1200)
 for s in (-1, 1):
-    o = Vector((s * .22, .22, 1.24)); E3 = Euler((PI / 2 - .25, 0, -s * .25)); R3 = E3.to_matrix(); plate([(-.15, -.13), (.15, -.13), (.15, .13), (-.15, .13)], .008, o, M.glass, rot=E3[:], bevel=.002); rod((s * .06, .16, 1.24), (s * .12, .2, 1.24), .012, M.steel)
-    for q in (-.001, .009): [box((.3, .003, .003), o + R3 @ Vector((0, y, q)), M.copper, rot=E3[:], bevel=0) for y in (-.09, -.045, 0, .045, .09)]
-    [box((.31, .01, .016), o + R3 @ Vector((0, y, .004)), M.white, rot=E3[:], bevel=.003) for y in (-.13, .13)]
-K('torso_armoured', TO); box((.26, .11, .28), (0, .18, 1.19), M.grey, bevel=.035, seg=3); [plate([(-.07, -.1), (.075, -.09), (.085, .06), (.02, .1), (-.07, .1)] if s > 0 else [(.07, .1), (-.02, .1), (-.085, .06), (-.075, -.09), (.07, -.1)], .014, (s * .13, -.155, 1.22), M.orange, rot=(PI / 2, 0, s * .45), bevel=.005) for s in (-1, 1)]; [box((.1, .16, .02), (s * .15, .02, 1.37), M.white, rot=(0, s * .45, 0), bevel=.008, seg=3) for s in (-1, 1)]; [cyl(.02, .1, (s * .08, .25, 1.3), M.burnt) for s in (-1, 1)]
+    o = Vector((s * .2, .17, 1.49)); E3 = Euler((PI / 2 - .2, 0, -s * .3)); R3 = E3.to_matrix(); plate([(-.13, -.17), (.13, -.17), (.13, .17), (-.13, .17)], .005, o, H.glass, rot=E3[:], bevel=0)
+    for z in (-.001, .0055): [box((.258, .002, .0015), o + R3 @ Vector((0, y, z)), H.copper, rot=E3[:], bevel=0) for y in (-.13, -.08, -.03, .03, .08, .13)]
+    [box((.27, .012, .012), o + R3 @ Vector((0, y, .0025)), M.cast, rot=E3[:], bevel=.002, seg=1) for y in (-.17, .17)]; [box((.012, .34, .012), o + R3 @ Vector((x, 0, .0025)), M.cast, rot=E3[:], bevel=.002, seg=1) for x in (-.13, .13)]
+group('torso_armoured', TO) # side plates over the shoulders of the chest frame; the V and the core stay open
+for s in (-1, 1):
+    O = [(-.03, -.1), (.035, -.085), (.045, .06), (.01, .085), (-.045, .08)]; plates(O if s > 0 else [(-x, y) for x, y in O][::-1], .007, (s * .162, -.052, 1.56), (PI / 2, 0, s * .95)); [rod((s * .14, -.05, z), (s * .165, -.055, z), .005, M.mach) for z in (1.52, 1.6)]; box((.09, .1, .007), (s * .165, .0, 1.678), P_, rot=(0, s * .3, 0), bevel=.002, seg=1)
+box((.15, .05, .2), (0, .13, 1.49), P_, bevel=.012, seg=2); [box((.12, .006, .008), (0, .157, 1.43 + i * .022), M.dark, bevel=.001) for i in range(6)]; box((.03, .004, .008), (.04, .157, 1.575), A, bevel=0); [rod((s * .05, .09, z), (s * .05, .12, z), .006, M.mach) for s in (-1, 1) for z in (1.42, 1.56)]
+def legkit(v, t, m): # extra body slot: legs
+    for s, q in on(f'legs_{v}', 'leg'): plates([(-.032, -.1), (.032, -.1), (.042, .07), (.02, .1), (-.02, .1), (-.042, .07)], t, q((.141, -.045, .93)), (PI / 2, 0, 0), m); [rod(q((.141 + d, -.02, z)), q((.141 + d, -.045, z)), .004, M.mach) for d in (-.022, .022) for z in (.87, .99)]
+    for s, q in on(f'legs_{v}', 'shin'): plates([(-.026, -.13), (.026, -.13), (.036, .07), (.018, .12), (-.018, .12), (-.036, .07)], t, q((.141, -.058, .5)), (PI / 2, 0, 0), m); [rod(q((.141 + d, -.02, z)), q((.141 + d, -.058, z)), .004, M.mach) for d in (-.016, .016) for z in (.42, .57)]
+legkit('plated', .007, P_)
+for s, q in on('legs_sprint', 'shin'): kit.cyl(.019, .2, q((.141, .085, .56)), M.mach, n=18, bevel=.002); [ring(.021, .003, q((.141, .085, .5 + i * .03)), P_) for i in range(5)]; rod(q((.141, .085, .46)), q((.141, .05, .25)), .009, M.disc); rod(q((.141, .085, .66)), q((.141, .03, .7)), .009, M.cast); spring(q((.141, .075, .44)), q((.141, .05, .28)), .016, .0032, P_, 7)
 done('bot_kit')

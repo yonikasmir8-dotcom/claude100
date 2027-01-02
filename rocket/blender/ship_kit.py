@@ -1,0 +1,19 @@
+"""Ship modules at the Swift's size. Scale the whole group by the ship's factor: swift 1, heron 1.6, albatross 2.6.
+The gear at level 1 (engine_1, wings_stock...) is each ship's own; these replace it."""
+from ships import *
+reset(104); M = paints(); K = lambda n: group(n, (0, 0, 0)); e, g, h = ENG, GUN, HOLD
+K('engine_2')
+for s in (-1, 1): [(nacelle((s * e[0], e[1] + .05, e[2] + z), .25, 1.9, M)) for z in (-.28, .28)]; box((.12, 1.0, .5), (s * (e[0] - .12), e[1], e[2]), M.orange, bevel=.03, seg=3); rod((s * .5, 2.35, 1.25), (s * .9, 2.4, 1.25), .11, M.steel)
+K('engine_3')
+for s in (-1, 1):
+    c = (s * e[0], e[1], e[2]); cyl(.24, 2.2, c, M.w, rot=FWD, bevel=.05, seg=3, n=40); [(ring(.43, .06, (c[0], c[1] + y, c[2]), M.orange if i % 2 else M.steel, rot=FWD, n=48, k=10), [rod((c[0] + math.cos(a) * .2, c[1] + y, c[2] + math.sin(a) * .2), (c[0] + math.cos(a) * .42, c[1] + y, c[2] + math.sin(a) * .42), .025, M.steel) for a in (j / 4 * math.tau + i * .4 for j in range(4))]) for i, y in enumerate((-.75, -.25, .25, .75))]
+    ring(.26, .014, (c[0], c[1] + .0, c[2]), M.cyan, rot=FWD, n=40, k=6); ring(.26, .014, (c[0], c[1] + .5, c[2]), M.cyan, rot=FWD, n=40, k=6); lathe([(.2, 0), (.28, .1), (.36, .35), (.33, .35), (.24, .1), (.14, .02)], (c[0], c[1] + 1.08, c[2]), M.burnt, rot=(-PI / 2, 0, 0), n=40); cyl(.2, .02, (c[0], c[1] + 1.16, c[2]), M.jet, rot=FWD, bevel=0, n=32); sphere(.23, (c[0], c[1] - 1.1, c[2]), M.glass, scale=(1, .7, 1), n=28); rod((s * .5, 2.35, 1.25), (s * .85, 2.4, 1.25), .13, M.steel)
+K('wings_heavy')
+for s in (-1, 1): wing([(s * .55, .8, 1.14, 2.4, 1.2), (s * 1.5, 1.1, 1.12, 2.0, 1.2), (s * 2.5, 1.5, 1.1, 1.5, 1.1), (s * 2.6, 1.55, 1.1, 1.3, .8)], .1, M.w); [cyl(.16, 1.1, (s * x, 1.2, .88), M.orange, rot=FWD, bevel=.05, seg=3, n=28) for x in (1.3, 1.95)]; [box((.05, .5, .18), (s * x, 1.2, 1.02), M.steel, bevel=.01) for x in (1.3, 1.95)]; plate([(-.4, -.35), (.5, -.25), (.7, .6), (.25, .6)], .05, (s * 2.6, 1.6, 1.1), M.w, rot=(PI / 2, 0, PI / 2), bevel=.015); box((.03, .3, .04), (s * 2.64, 2.05, 1.68), M.red if s < 0 else M.lime, bevel=0)
+K('wings_racer')
+for s in (-1, 1): wing([(s * .55, 1.2, 1.18, 1.7, .8), (s * 1.2, .9, 1.05, .9, .8), (s * 1.95, .1, .82, .5, .7), (s * 2.1, -.25, .78, .34, .4)], .06, M.orange); wing([(s * .5, 2.4, 1.5, .9, .7), (s * 1.1, 2.75, 1.85, .5, .7), (s * 1.3, 2.95, 2.05, .3, .5)], .07, M.w); wing([(s * .4, -2.3, 1.15, .6, .8), (s * .95, -2.1, 1.12, .28, .6)], .08, M.w); box((.03, .3, .03), (s * 2.1, -.25, .78), M.red if s < 0 else M.lime, bevel=0)
+K('gun_twin')
+for s in (-1, 1): box((.24, .7, .18), (s * g[0], g[1] + .3, g[2]), M.g, bevel=.035, seg=3); [(rod((s * g[0] + d, g[1], g[2]), (s * g[0] + d, g[1] - .8, g[2]), .026, M.steel), [ring(.036, .009, (s * g[0] + d, g[1] - .25 - i * .1, g[2]), M.copper, rot=FWD, n=20, k=6) for i in range(5)], cyl(.018, .01, (s * g[0] + d, g[1] - .805, g[2]), M.cyan, rot=FWD, bevel=0)) for d in (-.06, .06)]; box((.03, .5, .05), (s * (g[0] + .13), g[1] + .3, g[2]), M.orange, bevel=.006)
+K('gun_lance'); c = (0, g[1] - .1, .66); box((.3, 1.5, .24), (0, c[1] + .6, c[2]), M.w, bevel=.05, seg=3); rod((0, c[1], c[2]), (0, c[1] - 1.9, c[2]), .05, M.steel); [box((.03, 1.7, .05), (s * .075, c[1] - .9, c[2]), M.orange, bevel=.006) for s in (-1, 1)]; [ring(.085, .018, (0, c[1] - .3 - i * .28, c[2]), M.copper, rot=FWD, n=28, k=8) for i in range(6)]; cyl(.035, .02, (0, c[1] - 1.91, c[2]), M.cyan, rot=FWD, bevel=0); [rod((s * .1, c[1] + y, c[2] + .1), (s * .25, c[1] + y, .9), .03, M.steel) for s in (-1, 1) for y in (.3, 1.0)]
+K('hold_long'); loft([ell(-1.0, .2, .1, .62, 4), ell(-.75, .42, .2, .6, 4.5), ell(2.1, .42, .2, .6, 4.5), ell(2.4, .2, .1, .64, 4)], M.w); [box((.87, .06, .43), (0, y, .6), M.orange, bevel=.015) for y in (-.3, .65, 1.6)]; [box((.02, .6, .22), (s * .425, y, .6), M.g, bevel=.01) for s in (-1, 1) for y in (.18, 1.12)]
+done('ship_kit')

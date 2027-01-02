@@ -14,7 +14,7 @@ def panels(m, w=.6, h=.35, r=1., gap=.006, dark=.35, tint=.16):
 
 def scrap():
     M = dict(
-        rust=mat('rust', '#5a3a28', worn=.7, rust=.85, dust=.55), black=mat('blackp', '#1b1a1a', worn=.75, rust=.55, dust=.5, paint=3), bone=mat('bone', '#cdbf9e', worn=.1, rust=.15, dust=.35, rough=.75, grime=.95), blood=mat('blood', '#6e150e', worn=.7, rust=.5, dust=.4, paint=1),
+        rust=mat('rust', '#4e3a2c', worn=.7, rust=.58, dust=.55), black=mat('blackp', '#1b1a1a', worn=.75, rust=.55, dust=.5, paint=3), bone=mat('bone', '#b9a882', worn=.1, rust=.28, dust=.5, rough=.75, grime=.95), blood=mat('blood', '#6e150e', worn=.7, rust=.5, dust=.4, paint=1),
         sand=mat('sandp', '#9a7748', worn=.65, rust=.55, dust=.5, paint=2), steel=mat('steel', '#77746c', metal=.85, worn=.2, rust=.55, dust=.3, rough=.4), iron=mat('iron', '#3a3633', metal=.7, worn=.5, rust=.7, dust=.35, rough=.55), chrome=mat('chrome', '#b0aca4', metal=.95, worn=.1, rust=.35, dust=.15, rough=.2),
         rub=mat('rubber', '#121110', worn=0, rust=0, dust=.75, rough=.9, grime=.2, bump=.5), cloth=mat('cloth', '#5d4630', worn=.05, rust=0, dust=.6, rough=.95, bump=.6), dark=mat('dark', '#0d0d0e', worn=.2, rust=.1, dust=.3, rough=.6), glass=mat('glass', '#14181a', worn=0, rust=0, dust=.55, rough=.12, grime=.3, bump=.05),
         clean=mat('clean', '#e9ecea', worn=.08, rust=0, dust=.12, rough=.3, grime=.4), lamp=mat('lamp', '#ffe2a8', glow=6.), red=mat('tail', '#ff2410', glow=5.), ring=mat('ring', '#ffffff', glow=2.5))
@@ -60,7 +60,7 @@ def chain(a, b, sag, m, s=.05):
 def skull(p, s, M, tilt=0., horns=False):
     p = Vector(p); E = Euler((tilt, 0, 0)).to_matrix(); q = lambda x, y, z: p + E @ Vector((x * s, y * s, z * s))
     sphere(.5 * s, q(0, .12, .18), M.bone, scale=(.82, 1., .84), rot=(tilt, 0, 0), n=20); box((.5 * s, .4 * s, .34 * s), q(0, -.2, -.14), M.bone, rot=(tilt, 0, 0), bevel=.08 * s, seg=3, taper=(1.25, 1.1)); box((.4 * s, .34 * s, .14 * s), q(0, -.2, -.42), M.bone, rot=(tilt + .12, 0, 0), bevel=.05 * s)
-    for x in (-1, 1): sphere(.135 * s, q(x * .18, -.345, .06), M.dark, scale=(1, .6, 1.05), rot=(tilt, 0, 0), n=12); sphere(.13 * s, q(x * .33, -.14, -.08), M.bone, scale=(.6, 1.2, .5), rot=(tilt, 0, 0), n=10)
+    for x in (-1, 1): sphere(.135 * s, q(x * .18, -.318, .06), M.dark, scale=(1, .6, 1.05), rot=(tilt, 0, 0), n=12); sphere(.13 * s, q(x * .33, -.14, -.08), M.bone, scale=(.6, 1.2, .5), rot=(tilt, 0, 0), n=10)
     cyl(.07 * s, .1 * s, q(0, -.41, -.1), M.dark, rot=(PI / 2 + tilt, 0, 0), r2=.02 * s, n=3, bevel=0); [box((.055 * s, .05 * s, .1 * s), q(-.165 + i * .066, -.405, z), M.bone, rot=(tilt, 0, 0), bevel=.012 * s, seg=1) for i in range(6) for z in (-.29, -.36)]
     if horns: [tube([q(x * .36, .05, .35), q(x * .8, .0, .45), q(x * 1.15, -.1, .8), q(x * 1.1, -.25, 1.15)], lambda t: .1 * s * (1.05 - t), M.bone, n=10, res=5) for x in (-1, 1)]
 

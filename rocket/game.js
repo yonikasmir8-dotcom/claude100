@@ -216,7 +216,7 @@ const lostBits = (type, res) => { if (res.lost && save.rigs[type]) Bench.repair(
 // A rig is its electronics (bench) times its mechanics (garage).
 const BODY = { drone: 'drone', rover: 'buggy', exo: 'exosuit' };
 function rigOf(type) { const r = { ...Bench.stats(save.rigs[type], type), type }, m = Garage.stats(save, BODY[type]); for (const k in m) r[k] = typeof r[k] === 'number' ? r[k] * m[k] : r[k] ?? m[k]; return r; }
-const openGarage = back => Garage.open(save, { vehicle: 'buggy', onChange: () => { store(); if (!Garage.active) back(); } });
+const openGarage = back => Garage.open(save, { vehicle: 'bot', onChange: () => { store(); if (!Garage.active) back(); } });
 $('garage').onclick = () => { Snd.click(); $('build').hidden = true; openGarage(workshop); };
 function startSub(M, opts, done, music) { $('build').hidden = true; $('hud').hidden = true; $('box').hidden = true; sub = M; mode = 'sub'; Snd.engine(0, 0); Snd.wind(0); Snd.music(music); M.start(opts, r => { sub = null; Snd.motor(0, 0); Snd.laser(false); done(r); }); }
 // Out through the airlock into the wasteland, in any rig that works.
